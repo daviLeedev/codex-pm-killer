@@ -57,7 +57,8 @@ try{
   const desired=new Set(els);
   for(const el of els){
    const sel=cssPath(el),style=getComputedStyle(el),box=rect(el);
-   const visible=style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)!==0&&box.width>0&&box.height>0;
+   let ancestorOpacity=1,ancestorDisplay=true;for(let p=el;p;p=p.parentElement){const c=getComputedStyle(p);ancestorOpacity*=Number(c.opacity);if(c.display==='none'||c.contentVisibility==='hidden')ancestorDisplay=false}
+   const visible=ancestorDisplay&&ancestorOpacity>0&&style.visibility==='visible'&&box.width>0&&box.height>0;
    const parent=el.parentElement,container=parent&&desired.has(parent)?cssPath(parent):null;
    const order=parent?[...parent.children].indexOf(el):0;
    const directText=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join(' ').trim().replace(/\s+/g,' ').slice(0,400);
@@ -68,10 +69,10 @@ try{
    if(images.length&&images.some(i=>i.getAttribute('data-placeholder')==='true'))assetKind='placeholder';
    const item={id:sel,selector:sel,parentId:container,order,tag:el.tagName.toLowerCase(),role:getRole(el),
     figmaHint:el.getAttribute('data-design-qa')||null,text,ariaLabel:el.getAttribute('aria-label')||null,
-    visible,box,childCount:el.children.length,
+    visible,effectiveOpacity:ancestorOpacity,box,childCount:el.children.length,
     computed:{display:style.display,position:style.position,flexDirection:style.flexDirection,flexWrap:style.flexWrap,gap:style.gap,
      paddingTop:style.paddingTop,paddingBottom:style.paddingBottom,paddingLeft:style.paddingLeft,paddingRight:style.paddingRight,
-     marginTop:style.marginTop,marginBottom:style.marginBottom,fontFamily:style.fontFamily,fontSize:style.fontSize,
+     marginTop:style.marginTop,marginBottom:style.marginBottom,marginLeft:style.marginLeft,marginRight:style.marginRight,letterSpacing:style.letterSpacing,opacity:style.opacity,fontFamily:style.fontFamily,fontSize:style.fontSize,
      fontWeight:style.fontWeight,lineHeight:style.lineHeight,color:style.color,backgroundColor:style.backgroundColor,
      borderRadius:style.borderRadius,overflow:style.overflow,objectFit:style.objectFit},
     assetKind,imageLoaded:images.length?images.every(i=>i.complete&&i.naturalWidth>0):null,

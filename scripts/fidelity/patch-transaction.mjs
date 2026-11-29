@@ -36,7 +36,7 @@ async function act(){
    required(process.argv.includes('--allow-static-structure')&&c.file.endsWith('.vue'),'STATIC_TEMPLATE_INSERT_NOT_AUTHORIZED');
    required(p.verificationContract==='EXPLICIT_PROPERTY_MATCH','STRUCTURAL_PATCH_REQUIRES_EXPLICIT_MATCH');
    required(typeof c.find==='string'&&c.find.length>0&&c.find.length<=4000&&typeof p.insertedMarkup==='string','INVALID_TEMPLATE_ANCHOR');
-   const staticNode=/^<(span|p|div|strong|small) data-design-qa="[A-Za-z0-9_-]{1,100}">[^<>{}]{1,240}<\/\1>$/;
+   const staticNode=/^<(span|p|div|strong|small) data-design-qa="[A-Za-z0-9_:-]{1,100}">[^<>{}]{1,240}<\/\1>$/;
    required(staticNode.test(p.insertedMarkup)&&!/[&]/.test(p.insertedMarkup),'ONLY_STATIC_TEXT_NODE_INSERT_ALLOWED');
    required(c.replace===c.find+p.insertedMarkup||c.replace===p.insertedMarkup+c.find,'ONLY_ONE_STATIC_NODE_INSERT_ALLOWED');
   }else{

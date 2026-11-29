@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {sha256,required} from './core.mjs';
 
-export async function captureSelectedAsset({page,layerId,readSelectedLayer,trigger,method,permission,outputDir,clipboardConsent=false,fixtureOnly=false,timeout=15000}){
+export async function captureSelectedAsset({page,layerId,readSelectedLayer,trigger,method,permission,outputDir,clipboardConsent=false,readHostClipboard=null,fixtureOnly=false,timeout=15000}){
  const origin=new URL(page.url());
  const allowed=fixtureOnly?['localhost','127.0.0.1','[::1]'].includes(origin.hostname):origin.protocol==='https:'&&(origin.hostname==='figma.com'||origin.hostname.endsWith('.figma.com'));
  required(allowed,'AUTHORIZED_FIGMA_PAGE_REQUIRED');
@@ -19,12 +19,14 @@ export async function captureSelectedAsset({page,layerId,readSelectedLayer,trigg
   if(method==='COPY_AS_SVG'){
    if(!clipboardConsent)return {status:'BLOCKED_HOST_CLIPBOARD_CONSENT',layerId};
    // Read only after explicit host/user consent. Never change or persist the previous clipboard.
+   const read=readHostClipboard??(()=>page.evaluate(()=>navigator.clipboard.readText()));
+   required(typeof read==='function','HOST_CLIPBOARD_READER_INVALID');
    let previous;
-   try{previous=await page.evaluate(()=>navigator.clipboard.readText())}
+   try{previous=await read()}
    catch{return {status:'BLOCKED_HOST_CLIPBOARD_READ',layerId}}
    await trigger();
    let current;
-   try{current=await page.evaluate(()=>navigator.clipboard.readText())}
+   try{current=await read()}
    catch{return {status:'BLOCKED_HOST_CLIPBOARD_READ',layerId}}
    if(current===previous||!/^\s*(?:<\?xml[^>]*>\s*)?<svg\b/i.test(current))return {status:'COPY_UNCONFIRMED_USE_EXPORT',layerId};
    bytes=Buffer.from(current,'utf8');

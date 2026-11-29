@@ -50,6 +50,7 @@ function add(region,property,expect,actual,category,tol=0,override=null){
 }
 for(const region of f.regions){
  const link=links.get(region.id),el=link?.nodeId?dom.get(link.nodeId):null;
+ if(link?.status==='NON_RENDERING_WRAPPER'&&region.required===false)continue;
  if(link?.status==='AMBIGUOUS_MAPPING'){unknown.push({regionId:region.id,property:'mapping',reason:'AMBIGUOUS_MAPPING'});continue}
  if(!link||link.status==='STRUCTURAL_MISSING'||!el||el.visible===false){
   issues.push({schemaVersion:1,issueId:name(region.id,'missing'),category:'STRUCTURE',severity:region.required?'P0':'P2',
@@ -64,9 +65,10 @@ for(const region of f.regions){
  for(const [p,t] of Object.entries(tolerances))add(region,p,region.box?.[p],el.box?.[p],'GEOMETRY',t);
  const styles={paddingTop:'SPACING',paddingBottom:'SPACING',paddingLeft:'SPACING',paddingRight:'SPACING',gap:'SPACING',
   fontSize:'TYPOGRAPHY',fontWeight:'TYPOGRAPHY',lineHeight:'TYPOGRAPHY',
-  color:'COLOR',backgroundColor:'COLOR',borderRadius:'GEOMETRY'};
+  color:'COLOR',backgroundColor:'COLOR',borderRadius:'GEOMETRY',letterSpacing:'TYPOGRAPHY',marginTop:'SPACING',marginBottom:'SPACING',marginLeft:'SPACING',marginRight:'SPACING',opacity:'VISUAL'};
  for(const [p,cat] of Object.entries(styles)){
   if(['fontWeight'].includes(p))add(region,p,region.style?.[p],el.computed?.[p],'TYPOGRAPHY',0);
+  else if(p==='opacity')add(region,p,region.style?.[p],el.computed?.[p],cat,.01);
   else if(cat==='COLOR')add(region,p,region.style?.[p],el.computed?.[p],cat,0);
   else add(region,p,region.style?.[p],el.computed?.[p],cat,1);
  }
@@ -79,14 +81,16 @@ for(const region of f.regions){
 }
 for(const p of f.regions){
  if(!p.parentId)continue;
- const parent=links.get(p.parentId),self=links.get(p.id);
+ const self=links.get(p.id),parentId=self?.semanticParentId??p.parentId,parent=links.get(parentId);
  if(!parent||!self||parent.status!=='MATCHED_CANDIDATE'||self.status!=='MATCHED_CANDIDATE')continue;
  const actualChild=dom.get(self.nodeId),actualParent=dom.get(parent.nodeId);
- observations.push({regionId:p.id,property:'parent',match:actualChild?.parentId===actualParent?.id,expected:p.parentId,actual:actualChild?.parentId??null});
- if(actualChild?.parentId!==actualParent?.id){
+ const ancestors=new Set();let cursor=actualChild?.parentId;while(cursor&&!ancestors.has(cursor)){ancestors.add(cursor);cursor=dom.get(cursor)?.parentId}
+ const parentMatches=!!actualParent&&ancestors.has(actualParent.id);
+ observations.push({regionId:p.id,property:'parent',match:parentMatches,expected:parentId,actual:parentMatches?parentId:actualChild?.parentId??null});
+ if(!parentMatches){
   issues.push({schemaVersion:1,issueId:name(p.id,'parent'),category:'STRUCTURE',severity:'P1',status:'DETECTED',regionId:p.id,
-   figmaLayer:p.path,domSelector:self.selector,comparison:{property:'parent',expected:{value:p.parentId,source:p.source},actual:{value:actualChild?.parentId??null,source:'APP_RUNTIME_MEASURED'},delta:null,tolerance:0},
-   evidence:{figmaSha256:p.evidenceSha256,runtimeSha256},impactRegionIds:[p.id,p.parentId],attempts:[]});
+   figmaLayer:p.path,domSelector:self.selector,comparison:{property:'parent',expected:{value:parentId,source:p.source},actual:{value:actualChild?.parentId??null,source:'APP_RUNTIME_MEASURED'},delta:null,tolerance:0},
+   evidence:{figmaSha256:p.evidenceSha256,runtimeSha256},impactRegionIds:[p.id,parentId],attempts:[]});
  }
 }
 const rootCauseCandidates=[];
@@ -104,7 +108,7 @@ for(const [parent,offsets] of parentOffsets){
 const total=compared.length+unknown.length+issues.filter(x=>x.comparison.property==='element_present').length;
 const report={schemaVersion:1,status:'ISSUES_RECORDED',designSha256,runtimeSha256,mappingSha256:await fileHash(mappingFile),
  coverage:{total,evaluable:compared.length/Math.max(1,total),measured:compared.length,notEvaluable:unknown.length},
- issues,unknown,observations,mappedVisibleRegions,unmappedInteractiveNodes:m.unmappedInteractiveNodes??[],rootCauseCandidates,
+ issues,unknown,observations,mappedVisibleRegions,nonRenderingWrapperIds:m.nonRenderingWrapperIds??[],unmappedInteractiveNodes:m.unmappedInteractiveNodes??[],rootCauseCandidates,
  criticalOpen:issues.filter(x=>x.severity==='P0').length,majorOpen:issues.filter(x=>x.severity==='P1').length,
  warning:'Only direct recorded design values are numeric truth; CSS font family and source-image pixel equivalence need separate evidence.'};
 await atomicWrite(out,report);console.log(JSON.stringify({issues:issues.length,P0:report.criticalOpen,P1:report.majorOpen,coverage:report.coverage.evaluable}));
