@@ -10,6 +10,8 @@ required(d.status==='VERIFIED_EVIDENCE_FILES'&&Array.isArray(d.regions),'VERIFIE
 if(c.method!=='AUTHENTICATED_VIEW_ONLY_BROWSER'||c.frameId!==d.frame.id||!c.actor)fail('WRONG_FRAME_OR_METHOD');
 if(!Array.isArray(c.sweeps)||c.sweeps.length<2)fail('TWO_LAYER_PANEL_SWEEPS_REQUIRED');
 const nodes=new Map(),regions=new Map(d.regions.map(x=>[x.id,x])),seen=new Set(),order=new Set(),evidence=[];
+ const fixtureOnly=c.synthetic===true;
+ if(fixtureOnly&&!process.argv.includes('--fixture-only'))fail('SYNTHETIC_CENSUS_REQUIRES_EXPLICIT_FIXTURE_MODE');
 async function proof(x,label){
  try{required(isSha(x.evidenceSha256)&&x.evidencePath,'PROOF_REQUIRED');evidence.push(await verifiedFile(root,x.evidencePath,x.evidenceSha256))}
  catch(e){fail(label+': '+e.message)}
@@ -36,13 +38,18 @@ for(const x of nodes.values()){
 }
 for(const id of regions.keys())if(!seen.has(id))fail('INVENTORY_NOT_IN_CENSUS:'+id);
 const sweepIds=new Set();
-for(const sweep of c.sweeps??[]){
+for(const sweep of Array.isArray(c.sweeps)?c.sweeps:[]){
  if(!sweep.id||sweepIds.has(sweep.id))fail('DUPLICATE_SWEEP');sweepIds.add(sweep.id);
  if(!Array.isArray(sweep.nodeIds)||new Set(sweep.nodeIds).size!==sweep.nodeIds.length||sweep.nodeIds.length!==nodes.size||sweep.nodeIds.some(id=>!nodes.has(id)))fail('SWEEP_INCOMPLETE:'+sweep.id);
  if(sweep.reachedTop!==true||sweep.reachedBottom!==true)fail('SCROLL_BOUNDARY_NOT_OBSERVED:'+sweep.id);
  await proof(sweep,'SWEEP_PROOF:'+sweep.id);
 }
-const result={schemaVersion:1,status:errors.length?'BLOCKED':'CENSUS_RECONCILED',frameId:c.frameId,actor:c.actor,
+for(const r of d.regions){
+ const entry=(d.evidenceFiles??[]).find(e=>e.regionId===r.id&&e.sha256===r.evidenceSha256);
+ if(!entry){fail('MEASUREMENT_PROOF_MISSING:'+r.id);continue}
+ await proof({evidencePath:entry.path,evidenceSha256:entry.sha256},'MEASURED_PROOF:'+r.id);
+}
+const result={schemaVersion:1,fixtureOnly,status:errors.length?'BLOCKED':'CENSUS_RECONCILED',frameId:c.frameId,actor:c.actor,
  designSha256:await fileHash(designPath),censusSha256:await fileHash(censusPath),observedNodes:nodes.size,matchedNodes:seen.size,
  evidenceCount:evidence.length,errors,limitation:'Host-supplied visible UI evidence and census consistency only. No proof of hidden/unexposed Figma nodes or independent authentication.'};
 await atomicWrite(out,result);console.log(JSON.stringify(result));if(errors.length)process.exitCode=2;
