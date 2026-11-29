@@ -7,14 +7,14 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {cliArg,load,fileHash,atomicWrite,required,withLock,sha256} from './core.mjs';
-const designPath=cliArg('design'),censusPath=cliArg('census-report'),url=cliArg('url'),appRoot=cliArg('app-root'),workspace=cliArg('workspace'),adapterPath=cliArg('adapter');
+const designPath=cliArg('design'),censusPath=cliArg('census'),evidenceRoot=cliArg('evidence-root'),url=cliArg('url'),appRoot=cliArg('app-root'),workspace=cliArg('workspace'),adapterPath=cliArg('adapter');
 const limit=Number(cliArg('max-iterations','8'));
-required(designPath&&censusPath&&url&&appRoot&&workspace&&adapterPath,'Usage: repair-loop.mjs --design FILE --census-report FILE --url LOCAL_URL --app-root APP --workspace PRIVATE_RUN --adapter TRUSTED_LOCAL_MODULE [--max-iterations 8] [--allow-static-structure]');
+required(designPath&&censusPath&&evidenceRoot&&url&&appRoot&&workspace&&adapterPath,'Usage: repair-loop.mjs --design FILE --census FILE --evidence-root DIR --url LOCAL_URL --app-root APP --workspace PRIVATE_RUN --adapter TRUSTED_LOCAL_MODULE [--max-iterations 8] [--allow-static-structure]');
 required(Number.isInteger(limit)&&limit>=1&&limit<=30,'INVALID_ITERATION_LIMIT');
 const app=await fs.realpath(appRoot),root=path.resolve(workspace),dir=path.dirname(fileURLToPath(import.meta.url)),journal=path.join(root,'repair-run.json');
 required(root!==app&&!root.startsWith(path.join(app,'src')+path.sep)&&root!==path.join(app,'src'),'WORKSPACE_MUST_NOT_BE_APP_SOURCE');
-const design=await load(designPath),census=await load(censusPath),designHash=await fileHash(designPath);
-required(design.status==='VERIFIED_EVIDENCE_FILES'&&census.status==='CENSUS_RECONCILED'&&census.designSha256===designHash,'RECONCILED_VISIBLE_LAYER_CENSUS_REQUIRED');
+const design=await load(designPath),designHash=await fileHash(designPath);
+required(design.status==='VERIFIED_EVIDENCE_FILES','VERIFIED_INVENTORY_REQUIRED');
 const width=String(design.frame.width),height=String(design.frame.height);
 const adapter=(await import(pathToFileURL(await fs.realpath(adapterPath)).href)).default;
 required(adapter&&typeof adapter.propose==='function','HOST_PROPOSAL_ADAPTER_REQUIRED');
@@ -53,6 +53,11 @@ async function run(){
  let current=null,openTx=null;
  const tried=new Set();
  try{
+  const censusOut=path.join(root,'coverage-census.json');
+  call('coverage-census.mjs',['--census',censusPath,'--design',designPath,'--evidence-root',evidenceRoot,'--out',censusOut,...(process.argv.includes('--fixture-only')?['--fixture-only']:[])]);
+  const coverage=await load(censusOut);
+  required(coverage.status==='CENSUS_RECONCILED'&&coverage.designSha256===designHash,'RECONCILED_VISIBLE_LAYER_CENSUS_REQUIRED');
+  state.fixtureOnly=coverage.fixtureOnly;state.coverageSha256=await fileHash(censusOut);await save();
   current=await capture('initial');
   for(let step=0;step<limit;step++){
    const blocking=current.data.issues.filter(i=>['P0','P1'].includes(i.severity));
