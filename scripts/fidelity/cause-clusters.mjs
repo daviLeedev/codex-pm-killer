@@ -13,9 +13,13 @@ function make(issues,hypothesis){
  const properties=new Set(issues.map(i=>kebab(i.comparison?.property)));
  if(hypothesis.kind==='SHARED_PARENT_OFFSET')for(const p of ['margin','margin-top','margin-left','padding','padding-top','padding-left','gap','row-gap','column-gap','align-items','justify-content','position','top','left','transform'])properties.add(p);
  const cssCandidates=[];
- for(const i of issues)for(const r of traceById.get(i.issueId)?.rules??[]){
+ for(const i of issues){
+ const traced=traceById.get(i.issueId);
+ const candidates=hypothesis.kind==='SHARED_PARENT_OFFSET'?[...(traced?.ancestorRules??[]),...(traced?.rules??[])]:[...(traced?.rules??[]),...(traced?.ancestorRules??[])];
+ for(const r of candidates){
   const props=(r.cssProperties??[]).filter(p=>properties.has(p.name));
-  if(props.length)cssCandidates.push({issueId:i.issueId,selector:r.selector,sourceFile:r.source?.localFile??null,sourceGrade:r.source?.grade,properties:props});
+  if(props.length)cssCandidates.push({issueId:i.issueId,selector:r.selector,sourceFile:r.source?.localFile??null,sourceGrade:r.source?.grade,ancestorDepth:r.ancestorDepth??0,properties:props});
+ }
  }
  const severity=issues.some(x=>x.severity==='P0')?'P0':'P1';
  clusters.push({clusterId:'cluster:'+issues.map(x=>x.issueId).sort().join('|'),issueIds:issues.map(x=>x.issueId),severity,hypothesis,
