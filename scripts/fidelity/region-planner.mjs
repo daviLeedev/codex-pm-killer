@@ -89,6 +89,7 @@ for(const root of children.get(null)){
 }
 required(owner.size===by.size,'INCOMPLETE_REGION_OWNERSHIP');
 const index=new Map(tasks.map(t=>[t.taskId,t]));
+const sequence=new Map(tasks.map((t,i)=>[t.taskId,i]));
 for(const ids of children.values()){
  for(let i=1;i<ids.length;i++){
   const a=owner.get(ids[i-1]),b=owner.get(ids[i]);if(a!==b){index.get(a).adjacentTaskIds.push(b);index.get(b).adjacentTaskIds.push(a)}
@@ -109,7 +110,7 @@ for(const [fingerprint,ids] of patterns){
 for(const t of tasks){
  t.adjacentTaskIds=[...new Set(t.adjacentTaskIds)].sort();
  t.integrationRegionIds=[...new Set([...t.layoutContextRegionIds,...t.adjacentTaskIds.flatMap(id=>index.get(id).rootRegionIds)])];
- required(t.dependsOn.every(id=>index.has(id)&&id<t.taskId),'DEPENDENCY_ORDER_INVALID');
+ required(t.dependsOn.every(id=>index.has(id)&&sequence.get(id)<sequence.get(t.taskId)),'DEPENDENCY_ORDER_INVALID');
 }
 const report={schemaVersion:1,status:'REGION_PLAN_READY',designSha256:await fileHash(input),frameId:d.frame.id,policy:{maxCost,partition:'observed hierarchy + measured sibling geometry + complexity + semantic role/style signals',dependency:'ancestor scaffold first; adjacent regions recheck at integration',notModelGenerated:true},
  tasks,repeatedComponentCandidates:repeated,coverage:{totalRegions:by.size,assignedRegions:owner.size,requiredRegions:[...by.values()].filter(r=>r.required!==false).length,assignedRequiredRegions:[...owner.keys()].filter(id=>by.get(id).required!==false).length},
