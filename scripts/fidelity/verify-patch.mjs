@@ -46,6 +46,14 @@ if(worsened.length)add('EXISTING_ISSUES_WORSENED');
 if((after.coverage?.evaluable??0)<(before.coverage?.evaluable??0)-.01)add('MEASUREMENT_COVERAGE_REGRESSED');
 if((after.unknown?.length??0)>(before.unknown?.length??0))add('NEW_UNVERIFIED_PROPERTIES');
 const strict=patch.verificationContract==='EXPLICIT_PROPERTY_MATCH';
+if(strict){
+ if(!Array.isArray(before.observations)||!Array.isArray(after.observations)||!Array.isArray(before.mappedVisibleRegions)||!Array.isArray(after.mappedVisibleRegions))add('EXPLICIT_OBSERVATIONS_REQUIRED');
+ const key=x=>JSON.stringify([x.regionId,x.property]);
+ const previouslyUnknown=new Set((before.unknown??[]).map(key));
+ if((after.unknown??[]).some(x=>!previouslyUnknown.has(key(x))))add('NEW_UNKNOWN_PROPERTY_IDENTITY');
+ const visibleAfter=new Set(after.mappedVisibleRegions??[]);
+ if((before.mappedVisibleRegions??[]).some(id=>!visibleAfter.has(id)))add('PREVIOUSLY_OBSERVED_REGION_LOST');
+}
 const resolvedIssueIds=patch.issueIds.filter(id=>{
  const prior=beforeIssues.get(id);
  if(!prior||afterIssues.has(id))return false;
