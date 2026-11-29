@@ -41,7 +41,7 @@ try{
  const census={schemaVersion:1,method:'AUTHENTICATED_VIEW_ONLY_BROWSER',synthetic:true,frameId:'Dashboard',actor:'synthetic-fixture',nodes,
  sweeps:[1,2].map(i=>({id:'sweep-'+i,nodeIds:nodes.map(n=>n.id),reachedTop:true,reachedBottom:true,...evidence}))};
  await json(censusPath,census);
- const censusArgs=['--census',censusPath,'--design',designPath,'--evidence-root',proof,'--out',censusReport];
+ const censusArgs=['--census',censusPath,'--design',designPath,'--evidence-root',proof,'--out',censusReport,'--fixture-only'];
  call('coverage-census.mjs',censusArgs);
  await json(censusPath,{...census,nodes:nodes.slice(0,-1)});
  call('coverage-census.mjs',censusArgs,2);assert((await load(censusReport)).errors.some(x=>x.includes('CHILD_COUNT_MISMATCH')));
@@ -65,7 +65,7 @@ try{
  const url='http://127.0.0.1:5188/';let ready=false;
  for(let n=0;n<120;n++){try{if((await fetch(url)).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,200))}
  assert(ready,'Vite failed '+startup);
- call('repair-loop.mjs',['--design',designPath,'--census-report',censusReport,'--url',url,'--app-root',app,'--workspace',run,'--adapter',adapterPath,'--max-iterations','6','--allow-static-structure']);
+ call('repair-loop.mjs',['--design',designPath,'--census',censusPath,'--evidence-root',proof,'--fixture-only','--url',url,'--app-root',app,'--workspace',run,'--adapter',adapterPath,'--max-iterations','6','--allow-static-structure']);
  const result=await load(path.join(run,'repair-run.json'));
  assert.equal(result.status,'REPAIR_TARGETS_CLEARED_NEEDS_INDEPENDENT_REVIEW');
  assert.equal(result.remainingBlocking,0);
