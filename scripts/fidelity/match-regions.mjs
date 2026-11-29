@@ -31,7 +31,7 @@ const mappings=[],used=new Set(),counts={MATCHED_CANDIDATE:0,AMBIGUOUS_MAPPING:0
 for(const region of ordered){
  const parent=mappings.find(m=>m.regionId===region.parentId&&m.status==='MATCHED_CANDIDATE')?.nodeId;
  const scored=[];
- for(const node of d.elements.filter(x=>x.visible===true&&!used.has(x.id))){
+ for(const node of d.elements.filter(x=>x.visible===true&&!used.has(x.id)&&(!x.figmaHint||x.figmaHint===region.id))){
   // Figma groups and Vue DOM wrappers can differ: parent matching is evidence, not a hard filter.
   let parentDistance=null;
   if(parent){
@@ -54,8 +54,9 @@ for(const region of ordered){
  }
  scored.sort((a,b)=>b.score-a.score);
  const best=scored[0],second=scored[1],strongHint=best?.node?.figmaHint===region.id;
- const high=strongHint||(best?.score>=.85&&(!second||best.score-second.score>=.15));
- const status=!best||best.score<.60?'STRUCTURAL_MISSING':high?'MATCHED_CANDIDATE':'AMBIGUOUS_MAPPING';
+ const duplicateHint=d.elements.filter(x=>x.visible===true&&x.figmaHint===region.id).length>1;
+ const high=!duplicateHint&&(strongHint||(best?.score>=.85&&(!second||best.score-second.score>=.15)));
+ const status=duplicateHint?'AMBIGUOUS_MAPPING':!best||best.score<.60?'STRUCTURAL_MISSING':high?'MATCHED_CANDIDATE':'AMBIGUOUS_MAPPING';
  if(status==='MATCHED_CANDIDATE')used.add(best.nodeId);
  counts[status]++;
  mappings.push({regionId:region.id,figmaPath:region.path,parentId:region.parentId,required:region.required,
