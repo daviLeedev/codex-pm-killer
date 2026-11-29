@@ -58,7 +58,8 @@ for(const region of ordered){
   const score=components.reduce((a,b)=>a+b,0)/Math.max(.0001,weights.reduce((a,b)=>a+b,0));
   if(score>.40)scored.push({nodeId:node.id,selector:node.selector,score:Number(score.toFixed(5)),node});
  }
- scored.sort((a,b)=>b.score-a.score);
+ // Explicit unique design hints are candidate identities, not proof of visual fidelity.
+ scored.sort((a,b)=>Number(b.node.figmaHint===region.id)-Number(a.node.figmaHint===region.id)||b.score-a.score);
  const best=scored[0],second=scored[1],strongHint=best?.node?.figmaHint===region.id;
  const duplicateHint=d.elements.filter(x=>x.visible===true&&x.figmaHint===region.id).length>1;
  const high=!duplicateHint&&(strongHint||(best?.score>=.85&&(!second||best.score-second.score>=.15)));
