@@ -1,0 +1,35 @@
+name: v6.4.4 held-out engine benchmark
+on:
+  pull_request:
+    branches: ['feat/v6.4.4-autonomous-repair']
+  push:
+    branches: ['experiment/v644-heldout-mutation-benchmark']
+permissions:
+  contents: read
+jobs:
+  heldout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin previous engine
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/pmk-v643" 2d0de48ec6a8c6f5a94ca3338b8d221cf8d3dd90
+          echo "PMK_BASELINE_ROOT=$RUNNER_TEMP/pmk-v643" >> "$GITHUB_ENV"
+      - name: Install pinned browser and Vue runtime
+        run: |
+          npm install --no-save --no-package-lock vue@3.5.24 vite@7.2.4 @vitejs/plugin-vue@6.0.2 playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Execute 24 mutations and 24 healthy target checks
+        run: node tests/fidelity/v644-heldout-benchmark.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heldout-engine-results
+          path: heldout-results.json
+          if-no-files-found: warn
