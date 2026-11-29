@@ -26,7 +26,7 @@ function add(region,property,expect,actual,category,tol=0,override=null){
  if(expect===undefined||expect===null)return;
  const source=region.source;
  if(!['FIGMA_UI_MEASURED','FIGMA_UI_OBSERVED'].includes(source)){unknown.push({regionId:region.id,property,reason:'FIGMA_SOURCE_NOT_DIRECT'});return}
- if(actual===undefined||actual===null||actual===''){unknown.push({regionId:region.id,property,reason:'ACTUAL_NOT_MEASURED'});return}
+ if(actual===undefined||actual===null||(actual===''&&category!=='TEXT')){unknown.push({regionId:region.id,property,reason:'ACTUAL_NOT_MEASURED'});return}
  let diff,match;
  if(category==='COLOR'){match=color(expect)&&color(actual)?color(expect)===color(actual):null;diff=null}
  else if(['TEXT','ASSET','STRUCTURE'].includes(category)){match=norm(expect)===norm(actual);diff=null}
