@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Exhaustive scoped DOM discovery from an actual LOCAL browser; not a Figma reader. */
 import fs from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {cliArg,atomicWrite,required,sha256} from './core.mjs';
@@ -92,7 +93,7 @@ try{
  const screenshotPath=path.join(path.dirname(path.resolve(out)),'dom-discovery.png');
  await fs.mkdir(path.dirname(screenshotPath),{recursive:true});
  await page.screenshot({path:screenshotPath,fullPage:true,animations:'disabled'});
- result={schemaVersion:1,status:warnings.length||errors.length?'PARTIAL':'DOM_DISCOVERED',
+ result={schemaVersion:1,captureId:randomUUID(),capturedAt:new Date().toISOString(),status:warnings.length||errors.length?'PARTIAL':'DOM_DISCOVERED',
   captureEnvironment:url?'REAL_APP_RUNTIME':'ISOLATED_HTML_FIXTURE',route:url||'file-fixture',viewport:{width,height},coverageComplete:!second.truncated&&!warnings.length,
   elements:second.items,truncated:second.truncated,observedNodes:second.observed,
   horizontalOverflow:second.overflow,errors,warnings,blockedExternalRequests,
