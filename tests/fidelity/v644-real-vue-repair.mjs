@@ -22,7 +22,7 @@ try{
  await fs.writeFile(path.join(app,'index.html'),'<html><head><meta charset="UTF-8"></head><body><div id="app"></div><script type="module" src="/src/main.js"></script></body></html>');
  await fs.writeFile(path.join(app,'vite.config.mjs'),"import {defineConfig} from 'vite'; import vue from '@vitejs/plugin-vue'; export default defineConfig({plugins:[vue()]});");
  await fs.writeFile(path.join(app,'src/main.js'),"import {createApp} from 'vue';import App from './App.vue';createApp(App).mount('#app');");
- const original='<template>\n<main class="dashboard" data-design-qa="Dashboard">\n<h1 class="title" data-design-qa="Title">Account overview</h1>\n<p class="label" data-design-qa="Label">Recent activity</p>\n</main>\n</template>\n<style>\nbody { margin: 0; }\n.dashboard { box-sizing: border-box; width: 375px; height: 800px; padding-left: 12px; }\n.title { width: 280px; margin: 0; font-size: 20px; }\n.label { margin: 0; }\n[data-design-qa="Badge"] { display: block; }\n</style>\n';
+ const original='<template>\n<main class="dashboard" data-design-qa="Dashboard">\n<h1 class="title" data-design-qa="Title">Account overview</h1>\n<p class="label" data-design-qa="Label">Recent activity</p>\n</main>\n</template>\n<style>\nbody { margin: 0; }\n.dashboard { box-sizing: border-box; width: 375px; height: 800px; padding-left: 12px; }\n.title { width: 280px; margin: 0; font-size: 20px; background: #e6eaf0; }\n.label { margin: 0; }\n[data-design-qa="Badge"] { display: block; }\n</style>\n';
  const vue=path.join(app,'src/App.vue');await fs.writeFile(vue,original);
  const evidenceFile='synthetic-census.txt',ev='SYNTHETIC fixture: no Figma browser, no user data, no model calls';
  await fs.writeFile(path.join(proof,evidenceFile),ev);
