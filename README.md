@@ -8,6 +8,21 @@
 
 새 버전의 **실제 코드 변경**, **검증 범위**, **아직 지원하지 않는 기능**을 함께 기록합니다. 최신 버전이 위에 오며 각 버전의 변경 내용은 누적 보존합니다.
 
+### v6.4.6 — Semantic matching, native repair and factorial evaluation
+
+**Added**
+- Optional unmeasured grouping-only layers recorded as non-rendering wrappers; semantic ancestor parent checks and partial geometry scoring.
+- Native agent checkpoint runner with immutable source/design commitments, bounded proposals, fresh browser captures, automatic transaction verification and rollback; no external model adapter required.
+- Visual discrepancy worklist and section-level incremental QA checkpoint; rank evidence-linked visual hypotheses without claiming pixel error proves cause.
+- Authorized embedded SVG raster extraction, explicit-consent Windows clipboard bridge, additional runtime opacity/spacing measurements and ancestor visibility handling.
+- Four-cell A0/A1/B0/B1 prompt-by-skill protocol and summary validation/contrast calculation.
+
+**Validation**
+- New real Vue native runner fixture, synthetic asset/visual and factorial tests. See PR for measured results.
+
+**Limitations**
+- Native checkpoint accepts one CSS declaration at a time; general dynamic structure repair, exact Figma browser host integration, Windows actual clipboard behavior and end-to-end speed gains remain unverified. Visual worklist diagnostic only, not autonomous patch synthesis. Partial census cannot claim full fidelity. New exploratory protocol preserves frozen historical Gold and evaluator.
+
 ### v6.4.5 — Authorized browser asset acquisition (2026-11-29)
 
 **Added**
