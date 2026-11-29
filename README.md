@@ -17,6 +17,10 @@
 - Authorized embedded SVG raster extraction, explicit-consent Windows clipboard bridge, additional runtime opacity/spacing measurements and ancestor visibility handling.
 - Four-cell A0/A1/B0/B1 prompt-by-skill protocol and summary validation/contrast calculation.
 
+**Changed**
+- Existing skill entrypoint now selects native checkpoints for hosts without a model adapter, and records optional grouping layers separately instead of forcing a DOM match.
+- Frozen historical evaluator and Gold data are preserved; four-cell comparisons are tracked separately.
+
 **Validation**
 - New real Vue native runner fixture, synthetic asset/visual and factorial tests. See PR for measured results.
 
