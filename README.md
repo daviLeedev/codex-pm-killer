@@ -8,6 +8,25 @@
 
 새 버전의 **실제 코드 변경**, **검증 범위**, **아직 지원하지 않는 기능**을 함께 기록합니다. 최신 버전이 위에 오며 각 버전의 변경 내용은 누적 보존합니다.
 
+### v6.4.7 — Semantic Region Planner and incremental dependency checkpoints
+
+**Added**
+- Deterministic partitioning of observed design inventory by hierarchy, geometry, layout/style signals and estimated subtree complexity, with disjoint ownership of every observed region and no page-name assumptions.
+- Parent-first scaffold dependencies, adjacent-region integration hints and repeated-component candidates from matching structural fingerprints.
+- Evidence-bound section progress journal: sequential tasks, explicit partial/scaffold status, new full-screen captures, regression checks of previously confirmed section properties and final integration gate.
+- Cross-layout planner tests (mobile repeated cards, dashboard/table, form) and dependency/coverage/regression rejection tests.
+
+**Changed**
+- Skill entrypoint now invokes region planning before implementation rather than asking the model to choose arbitrary section IDs.
+- Browser inventory captures carry unique capture IDs and timestamps; the planner does not alter the historical Gold/evaluator or factorial comparison protocol.
+
+**Validation**
+- See PR CI for planner regression results. Tests distinguish synthetic design/evidence contract tests from real Vue browser integration.
+
+**Limitations**
+- Planner operates on observed inventory, not raw Figma pixels. Semantic boundaries and component reuse are hypotheses; incomplete observation remains incomplete.
+- Section progress is a host-executed journal, not native model spawning or proof of authenticity. Final independent review, real image/scroll validation and end-to-end model benchmarks remain necessary.
+
 ### v6.4.6 — Semantic matching, native repair and factorial evaluation
 
 **Added**
