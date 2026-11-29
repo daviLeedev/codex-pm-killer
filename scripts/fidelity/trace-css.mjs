@@ -21,6 +21,13 @@ try{
  const sheets=new Map();client.on('CSS.styleSheetAdded',event=>sheets.set(event.header.styleSheetId,event.header));
  await client.send('CSS.enable');
  const root=await client.send('DOM.getDocument',{depth:-1,pierce:true});
+ const parentByNode=new Map();
+ function indexParents(node,parent=null){
+  if(parent&&node.nodeId)parentByNode.set(node.nodeId,parent);
+  for(const child of node.children??[])indexParents(child,node);
+ }
+ indexParents(root.root);
+
  const getSource=async sheetId=>{
   const head=sheets.get(sheetId);
   const uri=head?.sourceURL??head?.ownerNode??null;
@@ -39,7 +46,7 @@ try{
   return {styleSheetUrl:uri,localFile:file,grade:file?'EXISTING_LOCAL_SOURCE_CANDIDATE':'SOURCE_UNVERIFIED'};
  };
  for(const issue of report.issues){
-  const r={issueId:issue.issueId,regionId:issue.regionId,domSelector:issue.domSelector??null,property:issue.comparison?.property??null,rules:[],status:'UNTRACED',errors:[]};
+  const r={issueId:issue.issueId,regionId:issue.regionId,domSelector:issue.domSelector??null,property:issue.comparison?.property??null,rules:[],ancestorRules:[],status:'UNTRACED',errors:[]};
   if(!issue.domSelector){r.errors.push('DOM_SELECTOR_MISSING');findings.push(r);continue}
   try{
    const count=await page.locator(issue.domSelector).count();
@@ -56,6 +63,21 @@ try{
    }
    if(response.inlineStyle)r.rules.push({selector:'<inline-style>',origin:'inline',cssProperties:(response.inlineStyle.cssProperties??[]).map(x=>({name:x.name,value:x.value})),
     source:{styleSheetUrl:null,localFile:null,grade:'INLINE_STYLE'},range:null});
+   let ancestor=parentByNode.get(node.nodeId);
+   for(let depth=1;ancestor&&depth<=3;depth++,ancestor=parentByNode.get(ancestor.nodeId)){
+    if(!ancestor.nodeId||ancestor.nodeType!==1)break;
+    const matched=await client.send('CSS.getMatchedStylesForNode',{nodeId:ancestor.nodeId});
+    for(const entry of matched.matchedCSSRules??[]){
+     const rule=entry.rule,style=rule.style??{};
+     r.ancestorRules.push({ancestorDepth:depth,ancestorNodeName:ancestor.nodeName,
+      selector:(rule.selectorList?.selectors??[]).map(x=>x.text).join(', '),origin:rule.origin,
+      cssProperties:(style.cssProperties??[]).filter(p=>!p.disabled&&p.name).map(p=>({name:p.name,value:p.value,important:p.important??false})),
+      source:await getSource(rule.styleSheetId),range:style.range??null});
+    }
+    if(matched.inlineStyle)r.ancestorRules.push({ancestorDepth:depth,ancestorNodeName:ancestor.nodeName,selector:'<ancestor-inline-style>',origin:'inline',
+     cssProperties:(matched.inlineStyle.cssProperties??[]).map(p=>({name:p.name,value:p.value,important:p.important??false})),
+     source:{localFile:null,grade:'INLINE_STYLE'},range:null});
+   }
    r.status=r.rules.length?'MATCHED_RULE_CANDIDATES':'NO_MATCHED_CSS_RULES';
   }catch(e){r.errors.push(String(e.message));errors.push(issue.issueId+': '+e.message)}
   findings.push(r);
