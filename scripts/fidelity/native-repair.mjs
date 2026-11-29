@@ -27,12 +27,18 @@ async function sourceHash(app){
 async function capture(s,label){
  const c=s.config,folder=path.join(root,label);await fs.mkdir(folder,{recursive:false});
  required(await fileHash(c.design)===s.designSha256,'DESIGN_CHANGED');
- const runtime=path.join(folder,'runtime.json'),mapping=path.join(folder,'mapping.json'),diff=path.join(folder,'diff.json');
+ const started=performance.now(),runtime=path.join(folder,'runtime.json'),mapping=path.join(folder,'mapping.json'),diff=path.join(folder,'diff.json');
  const view=['--width',String(c.width),'--height',String(c.height)];
  call('discover-dom.mjs',['--url',c.url,...view,'--out',runtime]);
  call('match-regions.mjs',['--design',c.design,'--runtime',runtime,'--out',mapping],[0,2]);
  call('detect.mjs',['--design',c.design,'--runtime',runtime,'--mapping',mapping,'--out',diff]);
- return {runtime,mapping,diff,folder,sourceSha256:await sourceHash(c.appRoot)};
+ let visual=null;
+ if(c.reference){
+  visual=path.join(folder,'visual-worklist.json');const actual=path.join(folder,(await load(runtime)).screenshotPath);
+  const v=spawnSync(process.env.FIDELITY_PYTHON||'python3',[path.join(dir,'visual-worklist.py'),'--reference',c.reference,'--reference-sha256',c.referenceSha256,'--actual',actual,'--runtime',runtime,'--design',c.design,'--mapping',mapping,'--out',visual],{encoding:'utf8',timeout:60000});
+  required(v.status===0,'VISUAL_WORKLIST_FAILED: '+String(v.stderr||v.error||v.stdout).slice(-1000));
+ }
+ return {runtime,mapping,diff,folder,visual,captureAnalysisMs:Math.round(performance.now()-started),sourceSha256:await sourceHash(c.appRoot)};
 }
 async function save(s){await atomicWrite(journal,s)}
 await withLock(root,async()=>{
@@ -44,6 +50,7 @@ await withLock(root,async()=>{
   required(root!==c.appRoot&&!root.startsWith(path.join(c.appRoot,'src')+path.sep)&&root!==path.join(c.appRoot,'src'),'PRIVATE_WORKSPACE_OUTSIDE_SOURCE_REQUIRED');
   const design=await load(c.design);required(design.status==='VERIFIED_EVIDENCE_FILES','VERIFIED_INVENTORY_REQUIRED');
   c.width=design.frame.width;c.height=design.frame.height;
+  if(c.reference){c.reference=await fs.realpath(c.reference);required(await fileHash(c.reference)===c.referenceSha256,'REFERENCE_HASH_MISMATCH')}
   const census=path.join(root,'coverage.json');
   call('coverage-census.mjs',['--census',c.census,'--design',c.design,'--evidence-root',c.evidenceRoot,'--out',census,...(c.fixtureOnly===true?['--fixture-only']:[])],[0,2]);
   const coverage=await load(census);
@@ -68,15 +75,19 @@ await withLock(root,async()=>{
   if(s.attempts.length>=c.maxAttempts){s.status='PARTIAL_ATTEMPT_LIMIT';await save(s);console.log(s.status);return}
   const step=s.attempts.length+1,b=await capture(s,'before-'+step),d=await load(b.diff);
   const blocking=d.issues.filter(i=>['P0','P1'].includes(i.severity));
-  if(!blocking.length){s.status=s.coverageStatus!=='CENSUS_RECONCILED'||d.unknown.length?'PARTIAL_OBSERVED_SCOPE':'TARGETS_CLEARED_NEEDS_INDEPENDENT_REVIEW';s.lastDiff=b.diff;await save(s);console.log(s.status);return}
+  if(!blocking.length){s.status=s.coverageStatus!=='CENSUS_RECONCILED'||d.unknown.length?'PARTIAL_OBSERVED_SCOPE':'TARGETS_CLEARED_NEEDS_INDEPENDENT_REVIEW';s.lastDiff=b.diff;s.lastVisualWorklist=b.visual;await save(s);console.log(s.status);return}
   const trace=path.join(b.folder,'trace.json'),clusters=path.join(b.folder,'clusters.json');
   call('trace-css.mjs',['--url',c.url,'--issues',b.diff,'--project-root',c.appRoot,'--width',String(c.width),'--height',String(c.height),'--out',trace],[0,2]);
   call('cause-clusters.mjs',['--issues',b.diff,'--trace',trace,'--out',clusters]);
-  const list=(await load(clusters)).clusters,cluster=list.find(x=>!s.tried.includes(x.clusterId));
+  const list=(await load(clusters)).clusters;
+  const visual=b.visual?await load(b.visual):null,visualById=new Map((visual?.regions??[]).map(x=>[x.regionId,x]));
+  const score=x=>Math.max(0,...x.affectedRegionIds.map(id=>visualById.get(id)?.meanAbsRgb??0));
+  list.sort((a,b)=>Number(a.severity.slice(1))-Number(b.severity.slice(1))||b.issueIds.length-a.issueIds.length||score(b)-score(a));
+  const cluster=list.find(x=>!s.tried.includes(x.clusterId));
   if(!cluster){s.status='PARTIAL_NO_UNTRIED_CLUSTERS';await save(s);console.log(s.status);return}
   const issues=blocking.filter(i=>cluster.issueIds.includes(i.issueId));
   const request=path.join(b.folder,'request.json');
-  await atomicWrite(request,{schemaVersion:1,attempt:step,cluster,issues,sourceSha256:b.sourceSha256,
+  await atomicWrite(request,{schemaVersion:1,attempt:step,cluster,issues,visualHints:(visual?.regions??[]).filter(x=>cluster.affectedRegionIds.includes(x.regionId)).slice(0,3),sourceSha256:b.sourceSha256,
    policy:'Native agent must return ONE scoped CSS declaration patch. Do not edit src directly. Read relevant source only. Use skip for unsupported issues. No hidden Gold.'});
   s.pending={phase:'PROPOSAL',step,clusterId:cluster.clusterId,issueIds:cluster.issueIds,before:b,request,requestSha256:await fileHash(request)};await save(s);
   console.log(JSON.stringify({status:'NEEDS_NATIVE_AGENT_PROPOSAL',request,attempt:step}));return;
@@ -101,9 +112,9 @@ await withLock(root,async()=>{
   await atomicWrite(inputs,{beforeDiff:p.before.diff,afterDiff:after.diff,beforeRuntime:p.before.runtime,afterRuntime:after.runtime,scope,patchReceipt:receipt});
   call('patch-transaction.mjs',['finalize','--app-root',c.appRoot,'--tx-dir',tx,'--verification',inputs,'--out',verdictPath]);
   const verdict=await load(verdictPath);
-  s.attempts.push({clusterId:p.clusterId,status:verdict.status,resolved:verdict.resolvedIssueIds,rollbackCompleted:verdict.rollbackCompleted});
+  s.attempts.push({clusterId:p.clusterId,status:verdict.status,resolved:verdict.resolvedIssueIds,rollbackCompleted:verdict.rollbackCompleted,beforeCaptureMs:p.before.captureAnalysisMs,afterCaptureMs:after.captureAnalysisMs,visualBefore:p.before.visual,visualAfter:after.visual});
   if(verdict.status==='ACCEPT')s.tried=[];else s.tried.push(p.clusterId);
-  s.pending=null;s.lastDiff=after.diff;await save(s);console.log(JSON.stringify({status:verdict.status,verdict:verdictPath}));
+  s.pending=null;s.lastDiff=verdict.status==='ACCEPT'?after.diff:p.before.diff;s.lastVisualWorklist=verdict.status==='ACCEPT'?after.visual:p.before.visual;await save(s);console.log(JSON.stringify({status:verdict.status,verdict:verdictPath}));
  }catch(e){
   // Preserve journal; never fabricate a verdict. Attempt byte-safe rollback if the transaction opened.
   let t;try{t=await load(path.join(tx,'transaction.json'))}catch(err){if(err.code!=='ENOENT')throw err}
