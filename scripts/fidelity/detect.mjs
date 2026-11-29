@@ -73,6 +73,7 @@ for(const region of f.regions){
  if(region.text!==null&&region.text!==undefined)add(region,'text',region.text,el.text,'TEXT');
  if(region.assetKind&&region.assetKind!=='ORIGINAL_ASSET_UNAVAILABLE'){
   add(region,'assetKind',region.assetKind,el.assetKind,'ASSET');
+  if(region.assetKind==='raster_or_svg_img'&&el.assetKind==='raster_or_svg_img')add(region,'imageLoaded',true,el.imageLoaded,'ASSET');
  }
  if(region.style?.fontFamily)unknown.push({regionId:region.id,property:'fontFamily',reason:'CSS_FAMILY_NOT_RENDERED_GLYPH_PROOF'});
 }

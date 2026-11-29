@@ -8,6 +8,24 @@
 
 새 버전의 **실제 코드 변경**, **검증 범위**, **아직 지원하지 않는 기능**을 함께 기록합니다. 최신 버전이 위에 오며 각 버전의 변경 내용은 누적 보존합니다.
 
+### v6.4.5 — Authorized browser asset acquisition (2026-11-29)
+
+**Added**
+- Playwright helper for the visible Figma Copy as SVG action and SVG/PNG/JPG download events; verifies selected layer, distinguishes permission restrictions from host transfer limitations.
+- Private asset intake with evidence/hash binding, offline Chromium image decoding, conservative SVG checks and deduplication by content hash.
+- Required asset inventory preflight; image load failure detection for matched raster/SVG img nodes.
+- Real Chromium transfer simulation covering clipboard, downloads, blocked permissions, stale clipboard, unsafe SVG and substitutions.
+
+**Changed**
+- The skill requests official asset export before creating substitute images. No private APIs, Dev Mode, or copy-restriction bypass.
+- Existing frozen evaluator/Gold and benchmark asset-pack protocol unchanged.
+
+**Validation**
+- Dedicated CI fixture; real authenticated Figma transfer remains unverified.
+
+**Limitations**
+- Host must provide real browser and visible selection/action callbacks; not automatic Figma locator discovery. Layer export is not original imported photo bytes. Exact runtime asset identity/visual match and complex structural repair are separate work.
+
 ### v6.4.4 — Evidence-linked repair loop & structural recovery (2026-11-29)
 
 **Added**
