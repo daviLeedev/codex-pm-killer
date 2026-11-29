@@ -30,14 +30,29 @@ async function act(){
    Array.isArray(p.changes)&&p.changes.length===1,'SINGLE_FILE_ONE_PROPERTY_PATCH_REQUIRED');
   const c=p.changes[0];
   required(typeof c.file==='string'&&allowed.test(c.file),'EDIT_MUST_BE_SCOPED_VUE_STYLE_SOURCE');
+  const structural=p.kind==='STATIC_TEMPLATE_INSERT';
   const before=decl(c.find),after=decl(c.replace);
-  required(before&&after&&before.property===after.property&&before.value!==after.value,'PATCH_MUST_CHANGE_ONE_CSS_DECLARATION');
-  if(p.allowedProperty)required(before.property===p.allowedProperty,'PATCH_PROPERTY_NOT_APPROVED');
+  if(structural){
+   required(process.argv.includes('--allow-static-structure')&&c.file.endsWith('.vue'),'STATIC_TEMPLATE_INSERT_NOT_AUTHORIZED');
+   required(p.verificationContract==='EXPLICIT_PROPERTY_MATCH','STRUCTURAL_PATCH_REQUIRES_EXPLICIT_MATCH');
+   required(typeof c.find==='string'&&c.find.length>0&&c.find.length<=4000&&typeof p.insertedMarkup==='string','INVALID_TEMPLATE_ANCHOR');
+   const staticNode=/^<(span|p|div|strong|small) data-design-qa="[A-Za-z0-9_-]{1,100}">[^<>{}]{1,240}<\/\1>$/;
+   required(staticNode.test(p.insertedMarkup)&&!/[&]/.test(p.insertedMarkup),'ONLY_STATIC_TEXT_NODE_INSERT_ALLOWED');
+   required(c.replace===c.find+p.insertedMarkup||c.replace===p.insertedMarkup+c.find,'ONLY_ONE_STATIC_NODE_INSERT_ALLOWED');
+  }else{
+   required(before&&after&&before.property===after.property&&before.value!==after.value,'PATCH_MUST_CHANGE_ONE_CSS_DECLARATION');
+   if(p.allowedProperty)required(before.property===p.allowedProperty,'PATCH_PROPERTY_NOT_APPROVED');
+  }
   try{await fs.access(txPath);throw Error('OPEN_TRANSACTION_EXISTS')}catch(e){if(e.code!=='ENOENT')throw e}
   const file=safePath(app,c.file),real=await fs.realpath(file);
   required(real.startsWith(app+path.sep),'SOURCE_SYMLINK_OUTSIDE_PROJECT');
   const contents=await fs.readFile(real,'utf8');
   required(contents.split(c.find).length===2,'PATCH_TARGET_MUST_APPEAR_EXACTLY_ONCE');
+  if(structural){
+   const start=contents.indexOf('<template>'),end=contents.lastIndexOf('</template>'),at=contents.indexOf(c.find);
+   required(start>=0&&end>start&&at>=start+10&&at+c.find.length<=end,'INSERTION_MUST_BE_INSIDE_VUE_TEMPLATE');
+   required(!contents.includes(p.insertedMarkup),'STATIC_NODE_ALREADY_PRESENT');
+  }
   const next=contents.replace(c.find,c.replace);
   required(next!==contents,'NO_SOURCE_CHANGE');
   await fs.mkdir(root,{recursive:true});
@@ -46,7 +61,7 @@ async function act(){
   try{await fd.writeFile(Buffer.from(contents));await fd.sync()}finally{await fd.close()}
   const beforeSha=sha256(Buffer.from(contents)),afterSha=sha256(Buffer.from(next));
   const state={schemaVersion:1,patchId:p.patchId,status:'OPEN',file:c.file,backupFile:path.basename(backupFile),
-   beforeSourceSha256:beforeSha,afterSourceSha256:afterSha,issueIds:p.issueIds,appliedProperty:before.property,
+   beforeSourceSha256:beforeSha,afterSourceSha256:afterSha,issueIds:p.issueIds,appliedProperty:structural?'element_present':before.property,verificationContract:p.verificationContract??null,
    patchPlanSha256:await fileHash(planPath),startedAt:new Date().toISOString()};
   await atomicWrite(txPath,state);
   const temp=real+'.fidelity-'+randomUUID()+'.tmp';
@@ -55,7 +70,7 @@ async function act(){
   await fs.rename(temp,real);
   required(await fileHash(real)===afterSha,'POST_APPLY_SOURCE_HASH_MISMATCH');
   const receipt={schemaVersion:1,patchId:p.patchId,issueIds:p.issueIds,file:c.file,
-   beforeSourceSha256:beforeSha,afterSourceSha256:afterSha,transactionStatus:'PATCH_APPLIED_NEEDS_REAL_APP_RECAPTURE'};
+   beforeSourceSha256:beforeSha,afterSourceSha256:afterSha,verificationContract:p.verificationContract??null,transactionStatus:'PATCH_APPLIED_NEEDS_REAL_APP_RECAPTURE'};
   if(output)await atomicWrite(output,receipt);
   console.log(JSON.stringify(receipt));return;
  }
@@ -75,6 +90,10 @@ async function act(){
   const evidence=await load(evidencePath);
   const keys=['beforeDiff','afterDiff','beforeRuntime','afterRuntime','scope','patchReceipt'];
   required(keys.every(k=>typeof evidence[k]==='string'&&evidence[k]),'VERIFICATION_INPUTS_INCOMPLETE');
+  const boundReceipt=await load(evidence.patchReceipt);
+  required(boundReceipt.patchId===state.patchId&&boundReceipt.beforeSourceSha256===state.beforeSourceSha256&&
+   boundReceipt.afterSourceSha256===state.afterSourceSha256&&JSON.stringify(boundReceipt.issueIds)===JSON.stringify(state.issueIds)&&
+   (boundReceipt.verificationContract??null)===(state.verificationContract??null),'VERIFIER_RECEIPT_DOES_NOT_BIND_TRANSACTION');
   const verifyScript=path.join(path.dirname(fileURLToPath(import.meta.url)),'verify-patch.mjs');
   const verified=path.join(root,'independent-verified-verdict.json');
   const params=keys.flatMap((key,i)=>['--'+['before-diff','after-diff','before-runtime','after-runtime','scope','patch'][i],evidence[key]]);
