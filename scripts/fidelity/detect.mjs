@@ -9,7 +9,7 @@ required(d.status==='DOM_DISCOVERED'&&!d.truncated&&!(d.warnings?.length)&&!(d.e
 const [designSha256,runtimeSha256]=await Promise.all([fileHash(design),fileHash(runtime)]);
 required(m.designSha256===designSha256&&m.runtimeSha256===runtimeSha256,'MAPPING_SOURCE_HASH_MISMATCH');
 const gold=new Map(f.regions.map(x=>[x.id,x])),dom=new Map(d.elements.map(x=>[x.id,x])),links=new Map(m.mappings.map(x=>[x.regionId,x]));
-const issues=[],unknown=[],parentOffsets=new Map(),compared=[];
+const issues=[],unknown=[],parentOffsets=new Map(),compared=[],observations=[],mappedVisibleRegions=[];
 const name=(id,property)=>id+'-'+property.replace(/[^a-z0-9]+/gi,'-').toUpperCase();
 const n=v=>{if(typeof v==='number')return v;const s=String(v??'').trim();return /^-?\d+(?:\.\d+)?(?:px)?$/.test(s)?Number.parseFloat(s):NaN};
 const norm=v=>String(v??'').trim().replace(/\s+/g,' ').normalize('NFC');
@@ -26,7 +26,7 @@ function add(region,property,expect,actual,category,tol=0,override=null){
  if(expect===undefined||expect===null)return;
  const source=region.source;
  if(!['FIGMA_UI_MEASURED','FIGMA_UI_OBSERVED'].includes(source)){unknown.push({regionId:region.id,property,reason:'FIGMA_SOURCE_NOT_DIRECT'});return}
- if(actual===undefined||actual===null||actual===''){unknown.push({regionId:region.id,property,reason:'ACTUAL_NOT_MEASURED'});return}
+ if(actual===undefined||actual===null||(actual===''&&category!=='TEXT')){unknown.push({regionId:region.id,property,reason:'ACTUAL_NOT_MEASURED'});return}
  let diff,match;
  if(category==='COLOR'){match=color(expect)&&color(actual)?color(expect)===color(actual):null;diff=null}
  else if(['TEXT','ASSET','STRUCTURE'].includes(category)){match=norm(expect)===norm(actual);diff=null}
@@ -36,6 +36,7 @@ function add(region,property,expect,actual,category,tol=0,override=null){
  }
  if(match===null){unknown.push({regionId:region.id,property,reason:'UNSUPPORTED_COLOR'});return}
  compared.push({regionId:region.id,property,match});
+ observations.push({regionId:region.id,property,match,expected:expect,actual});
  if(match)return;
  const issue={schemaVersion:1,issueId:name(region.id,property),figmaLayer:region.path,regionId:region.id,category,
   severity:category==='STRUCTURE'&&region.required?'P0':category==='ASSET'&&region.required?'P1':'P1',status:'DETECTED',
@@ -57,6 +58,8 @@ for(const region of f.regions){
    evidence:{figmaSha256:region.evidenceSha256,runtimeSha256},impactRegionIds:[region.id],attempts:[]});
   continue;
  }
+ mappedVisibleRegions.push(region.id);
+ observations.push({regionId:region.id,property:'element_present',match:true,expected:true,actual:true});
  const tolerances={width:1,height:1,x:1,y:1};
  for(const [p,t] of Object.entries(tolerances))add(region,p,region.box?.[p],el.box?.[p],'GEOMETRY',t);
  const styles={paddingTop:'SPACING',paddingBottom:'SPACING',paddingLeft:'SPACING',paddingRight:'SPACING',gap:'SPACING',
@@ -78,6 +81,7 @@ for(const p of f.regions){
  const parent=links.get(p.parentId),self=links.get(p.id);
  if(!parent||!self||parent.status!=='MATCHED_CANDIDATE'||self.status!=='MATCHED_CANDIDATE')continue;
  const actualChild=dom.get(self.nodeId),actualParent=dom.get(parent.nodeId);
+ observations.push({regionId:p.id,property:'parent',match:actualChild?.parentId===actualParent?.id,expected:p.parentId,actual:actualChild?.parentId??null});
  if(actualChild?.parentId!==actualParent?.id){
   issues.push({schemaVersion:1,issueId:name(p.id,'parent'),category:'STRUCTURE',severity:'P1',status:'DETECTED',regionId:p.id,
    figmaLayer:p.path,domSelector:self.selector,comparison:{property:'parent',expected:{value:p.parentId,source:p.source},actual:{value:actualChild?.parentId??null,source:'APP_RUNTIME_MEASURED'},delta:null,tolerance:0},
@@ -99,7 +103,7 @@ for(const [parent,offsets] of parentOffsets){
 const total=compared.length+unknown.length+issues.filter(x=>x.comparison.property==='element_present').length;
 const report={schemaVersion:1,status:'ISSUES_RECORDED',designSha256,runtimeSha256,mappingSha256:await fileHash(mappingFile),
  coverage:{total,evaluable:compared.length/Math.max(1,total),measured:compared.length,notEvaluable:unknown.length},
- issues,unknown,unmappedInteractiveNodes:m.unmappedInteractiveNodes??[],rootCauseCandidates,
+ issues,unknown,observations,mappedVisibleRegions,unmappedInteractiveNodes:m.unmappedInteractiveNodes??[],rootCauseCandidates,
  criticalOpen:issues.filter(x=>x.severity==='P0').length,majorOpen:issues.filter(x=>x.severity==='P1').length,
  warning:'Only direct recorded design values are numeric truth; CSS font family and source-image pixel equivalence need separate evidence.'};
 await atomicWrite(out,report);console.log(JSON.stringify({issues:issues.length,P0:report.criticalOpen,P1:report.majorOpen,coverage:report.coverage.evaluable}));

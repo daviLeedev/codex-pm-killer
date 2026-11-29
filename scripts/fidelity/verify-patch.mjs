@@ -45,11 +45,28 @@ if(newlyBlocking.length)add('NEW_MAJOR_REGRESSIONS');
 if(worsened.length)add('EXISTING_ISSUES_WORSENED');
 if((after.coverage?.evaluable??0)<(before.coverage?.evaluable??0)-.01)add('MEASUREMENT_COVERAGE_REGRESSED');
 if((after.unknown?.length??0)>(before.unknown?.length??0))add('NEW_UNVERIFIED_PROPERTIES');
-const resolvedIssueIds=patch.issueIds.filter(id=>beforeIssues.has(id)&&!afterIssues.has(id));
+const strict=patch.verificationContract==='EXPLICIT_PROPERTY_MATCH';
+if(strict){
+ if(!Array.isArray(before.observations)||!Array.isArray(after.observations)||!Array.isArray(before.mappedVisibleRegions)||!Array.isArray(after.mappedVisibleRegions))add('EXPLICIT_OBSERVATIONS_REQUIRED');
+ const key=x=>JSON.stringify([x.regionId,x.property]);
+ const previouslyUnknown=new Set((before.unknown??[]).map(key));
+ if((after.unknown??[]).some(x=>!previouslyUnknown.has(key(x))))add('NEW_UNKNOWN_PROPERTY_IDENTITY');
+ const visibleAfter=new Set(after.mappedVisibleRegions??[]);
+ if((before.mappedVisibleRegions??[]).some(id=>!visibleAfter.has(id)))add('PREVIOUSLY_OBSERVED_REGION_LOST');
+}
+const resolvedIssueIds=patch.issueIds.filter(id=>{
+ const prior=beforeIssues.get(id);
+ if(!prior||afterIssues.has(id))return false;
+ if(!strict)return true;
+ // Disappearance from a diff is NOT proof: the same property must be measured and match.
+ const rows=(after.observations??[]).filter(x=>x.regionId===prior.regionId&&x.property===prior.comparison?.property);
+ return rows.length===1&&rows[0].match===true&&JSON.stringify(rows[0].expected)===JSON.stringify(prior.comparison.expected.value)&&
+  !(after.unknown??[]).some(x=>x.regionId===prior.regionId&&x.property===prior.comparison?.property);
+});
 if(resolvedIssueIds.length!==patch.issueIds.length)add('PATCH_TARGET_NOT_FULLY_RESOLVED');
 const requiredIDs=[...new Set(scope.requiredRegionIds??[])];
 const observedIds=x=>new Set((x.elements??[]).filter(e=>e.visible===true&&(e.figmaHint||e.id)).map(e=>e.figmaHint||e.id));
-const preIDs=observedIds(first),postIDs=observedIds(last);
+const preIDs=strict?new Set(before.mappedVisibleRegions??[]):observedIds(first),postIDs=strict?new Set(after.mappedVisibleRegions??[]):observedIds(last);
 for(const id of requiredIDs){
  const isTarget=(patch.issueIds??[]).some(key=>beforeIssues.get(key)?.regionId===id);
  if(!postIDs.has(id)||(!isTarget&&!preIDs.has(id)))add('AFFECTED_OR_NEIGHBOR_REGION_UNVERIFIED: '+id);

@@ -8,6 +8,27 @@
 
 새 버전의 **실제 코드 변경**, **검증 범위**, **아직 지원하지 않는 기능**을 함께 기록합니다. 최신 버전이 위에 오며 각 버전의 변경 내용은 누적 보존합니다.
 
+### v6.4.4 — Evidence-linked repair loop & structural recovery (2026-11-29)
+
+**Added**
+- Visible Layers census reconciliation: compare independently enumerated tree rows, child counts, parent/order and two scroll sweeps to the measured design inventory and recheck evidence files.
+- Ancestor CDP rules and shared-offset issue clusters; prioritize missing required structure and group related coordinate errors.
+- Bounded host proposal runner: actual capture, mapping, diagnosis, transactional scoped patch, fresh verification, rollback, and next attempt. Retrieve relevant knowledge risk hints without promoting unverified lessons.
+- Opt-in single static text node insertion in Vue templates, bound to an observed region ID and text.
+- Real Vue/Chromium regression for missing structure, shared parent offset, wrong patch rollback and explicit evidence failure.
+
+**Changed**
+- Contradictory explicit mapping hints cannot silently map a different region; duplicate hints become ambiguous.
+- Runner requires explicit property MATCH after repair, not absence from a difference report; binds verification receipt to source transaction.
+
+**Validation**
+- CI regression added; actual status is recorded on the PR. No official A/B scores are claimed.
+
+**Limitations**
+- Visible Figma tree census is supplied by the authenticated host, not automatically scraped; evidence hashes do not prove exhaustive observation or Figma authenticity.
+- Trusted adapter supplies patches; this is not a native model executor or API hard-budget guard. No direct paid requests. Existing independent reviewer/build gate remains required.
+- Static text insertion only; dynamic components, interactive controls and multi-file repairs remain unverified. Existing Gold/evaluator unchanged. v6.5 parallel optimization remains gated on B's demonstrated benefit.
+
 ### v6.4.3 — Thin Skill Entrypoint, Context Packing & Held-out Regression (2026-11-22)
 
 **Added**
