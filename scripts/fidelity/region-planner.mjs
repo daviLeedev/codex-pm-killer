@@ -36,7 +36,7 @@ function walk(id,depth){
  const cost=leafCost(r)+kids.reduce((n,k)=>n+stats.get(k).cost,0);
  const fingerprint=sha256(Buffer.from(JSON.stringify([shape(r),kids.map(k=>stats.get(k).fingerprint)])));
  stats.set(id,{cost,fingerprint,depth});active.delete(id);
- if(kids.length&&list.length>=3&&numeric(r,'width')>0&&numeric(r,'height')>0){if(!patterns.has(fingerprint))patterns.set(fingerprint,[]);patterns.get(fingerprint).push(id)}
+ if(kids.length&&list.length>=2&&numeric(r,'width')>0&&numeric(r,'height')>0){if(!patterns.has(fingerprint))patterns.set(fingerprint,[]);patterns.get(fingerprint).push(id)}
 }
 for(const id of children.get(null))walk(id,0);
 required(seen.size===by.size,'UNREACHABLE_OR_CYCLIC_TREE');
