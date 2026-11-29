@@ -69,7 +69,11 @@ async function run(){
    for(const i of selected){const region=design.regions.find(x=>x.id===i.regionId);if(region?.parentId)regionIds.add(region.parentId)}
    const snapshot=await treeHash();
    state.pending={step:step+1,clusterId:cluster.clusterId,sourceTreeSha256:snapshot,phase:'PROPOSAL'};await save();
-   const proposal=await adapter.propose({appRoot:app,cluster,issues:selected,regions:design.regions.filter(r=>regionIds.has(r.id)),
+   const riskQuery=selected.map(i=>[i.category,i.comparison?.property].join(' ')).join(' ');
+   const k=spawnSync(process.execPath,[path.resolve(dir,'../find-relevant-patterns.mjs'),'--query',riskQuery,'--top','6'],{encoding:'utf8',timeout:10000});
+   const knowledge=k.status===0?JSON.parse(k.stdout).results.filter(p=>['VERIFIED','HEURISTIC'].includes(p.status)).map(p=>({id:p.id,status:p.status,checks:p.checks,requiredEvidence:p.requiredEvidence})):[];
+   await atomicWrite(path.join(stepDir,'knowledge-risk-hints.json'),{schemaVersion:1,knowledge,policy:'Advisory only; current design and runtime evidence are authoritative. No automatic promotion.'});
+   const proposal=await adapter.propose({appRoot:app,cluster,issues:selected,knowledgeRiskHints:knowledge,regions:design.regions.filter(r=>regionIds.has(r.id)),
     mapping:(await load(current.mapping)).mappings.filter(m=>regionIds.has(m.regionId)),attempt:step+1,
     previousAttempts:state.attempts.map(a=>({clusterId:a.clusterId,status:a.status,reason:a.reason}))});
    required(await treeHash()===snapshot,'ADAPTER_CHANGED_APP_SOURCE_OUTSIDE_TRANSACTION');
