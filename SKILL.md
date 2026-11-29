@@ -3,7 +3,7 @@ name: codex-pm-killer
 description: Inspect view-only Figma designs using a host-provided authenticated browser (Codex, Claude Code, Gemini CLI, or another capable coding agent) without Figma MCP/API, extract observable layout/typography/spacing values and layer hierarchy, implement them in the existing web app, and iteratively verify rendered UI with Playwright and documented evidence. Use for Figma-to-code, pixel-accuracy audits, UI reconstruction, and especially strict detail-fix after an initial rough UI has been implemented, when the user provides a Figma link or an already-open Figma browser tab.
 ---
 
-# Codex PM Killer — Evidence-Driven Fidelity (v6.4.6)
+# Codex PM Killer — Evidence-Driven Fidelity (v6.4.7)
 
 **Purpose:** reproduce an observed Figma view-only design in a real Vue app using measured UI differences, CSS root-cause candidates, scoped code changes and independent browser re-verification. The skill must execute tools, not just promise pixel-perfect results.
 
@@ -14,8 +14,8 @@ description: Inspect view-only Figma designs using a host-provided authenticated
 
 ## Mandatory B single-agent workflow
 1. Inspect the entire requested Figma frame and repeating elements via the visible UI. Save paths/parent/order and measured Properties with source evidence SHA. Run `scripts/fidelity/inventory.mjs` (no invented values). Independently enumerate the visible Layers tree in two top-to-bottom sweeps; include stable path/parent/order, expanded state, child count and hashed panel evidence. Run `coverage-census.mjs` to reconcile the census and measured regions; unresolved coverage blocks the repair runner.
-2. Before implementation, inventory required visual assets and obtain authorized Copy as SVG / SVG/PNG/JPG Export via the visible read-only Figma UI. Follow references/v6.4.5-asset-acquisition.md and run asset-intake.mjs against private receipts; report missing or restricted assets, use only approved substitutes, and never bypass copy/export restrictions. For authorized SVGs containing raster fills, extract-svg-raster.py preserves embedded image bytes; verify crop and scroll. With explicit clipboard consent on Windows, windows-clipboard.mjs supports official Copy as SVG when the browser bridge is unavailable.
-3. Read references/v6.4.6-native-qa.md. Implement visible sections incrementally; after each section capture the real app and run section-checkpoint.mjs with its actual region ID. Use visual-worklist.py for ranked same-size reference/runtime pixel differences, not hidden Gold. Recheck full screen at integration.
+2. Obtain authorized SVG/PNG/JPG assets through visible Figma UI; run `asset-intake.mjs`. Follow `references/v6.4.5-asset-acquisition.md` for export receipts, `extract-svg-raster.py`, and consented Windows clipboard support. Never bypass restrictions or treat substitutes as originals. Verify crop and scroll.
+3. Follow `references/v6.4.7-region-planning.md` and `references/v6.4.6-native-qa.md`: run `region-planner.mjs` before coding, then `section-progress.mjs init/next/record/final` with fresh full-screen evidence. Follow ordered tasks; check reuse candidates and regressions, record partial checkpoints, and perform final integration plus independent review. Use `visual-worklist.py` for same-size pixel diagnostics.
 4. Initialize `scripts/fidelity/run.mjs init` and enter `observe` with the verified design inventory. Read `references/fidelity-execution.md`. Skipping controller states or claiming DONE after build only is forbidden.
 5. Run the real Vue app and call `scripts/fidelity/discover-dom.mjs --url http://localhost:PORT`. Use `match-regions.mjs`, `detect.mjs` and controller `capture/map/detect` stages. Missing, extra or ambiguous regions cannot silently disappear. Optional unmeasured grouping-only nodes are explicitly NON_RENDERING_WRAPPER, never MATCH; audit their descendants.
 6. For every P0/P1 defect, collect applied CSS rule candidates via `trace-css.mjs`; use `plan-fix.mjs` to prioritize parent offset causes. Source-path hints are hypotheses, not established causes. See `references/css-root-cause.md`.
@@ -37,4 +37,4 @@ description: Inspect view-only Figma designs using a host-provided authenticated
 - For role locks/capabilities read `references/v6-multi-agent.md`. The repair runner retrieves relevant historical risk checks by issue category/property; VERIFIED and HEURISTIC remain distinct. Cross-project lessons are advisory only (`references/knowledge-loop.md`).
 
 ## Compatibility
-Complete historical detail audit and v3–v6.4.2 rules remain archived at `references/legacy-skill-v6.4.2.md` and can be read on demand. The host must execute/attest the browser; these scripts cannot spawn a model or authenticate Figma provenance themselves.
+Historical procedures are preserved in `references/legacy-skill-v6.4.2.md`. The host must supply and attest real browser/model access.
