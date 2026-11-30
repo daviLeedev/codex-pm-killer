@@ -29,7 +29,12 @@ export async function atomicWrite(file,obj){
  const tmp=abs+'.'+randomUUID()+'.tmp';
  const fd=await fs.open(tmp,'wx',0o600);
  try{await fd.writeFile(JSON.stringify(obj,null,2)+'\n');await fd.sync()}finally{await fd.close()}
- await fs.rename(tmp,abs);
+ try{
+  for(let attempt=0;;attempt++){
+   try{await fs.rename(tmp,abs);break}
+   catch(e){if(!['EPERM','EBUSY','EACCES'].includes(e.code)||attempt>=5)throw e;await new Promise(r=>setTimeout(r,25*2**attempt))}
+  }
+ }catch(e){await fs.rm(tmp,{force:true}).catch(()=>{});throw e}
 }
 export async function withLock(dir,fn){
  await fs.mkdir(dir,{recursive:true});
