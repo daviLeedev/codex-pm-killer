@@ -1,40 +1,24 @@
 ---
 name: codex-pm-killer
-description: Inspect view-only Figma designs using a host-provided authenticated browser (Codex, Claude Code, Gemini CLI, or another capable coding agent) without Figma MCP/API, extract observable layout/typography/spacing values and layer hierarchy, implement them in the existing web app, and iteratively verify rendered UI with Playwright and documented evidence. Use for Figma-to-code, pixel-accuracy audits, UI reconstruction, and especially strict detail-fix after an initial rough UI has been implemented, when the user provides a Figma link or an already-open Figma browser tab.
+description: Use for Figma-to-code, reconstructing a supplied Figma design, implementing a screen from a Figma link, and visual fidelity QA/detail repair. Execute the PM Killer runtime with the host's authenticated view-only Figma browser, real web app and Chromium; inspect layers and properties, obtain authorized assets, plan render units, implement, measure and repair. No Figma MCP/API, Dev Mode or plugin.
 ---
 
-# Codex PM Killer — Evidence-Driven Fidelity (v6.4.7)
+# Codex PM Killer — Rendering Runtime (v6.4.8)
 
-**Purpose:** reproduce an observed Figma view-only design in a real Vue app using measured UI differences, CSS root-cause candidates, scoped code changes and independent browser re-verification. The skill must execute tools, not just promise pixel-perfect results.
+For a Figma implementation request, use the unified runtime, not only these written instructions. Preserve actual app architecture; do not fabricate measurements, access, assets or completion. Do not inject benchmark Gold into development context.
 
-## Required environment
-- Authenticated Figma browser with visible read-only Layers/Properties; **no Figma MCP, REST/GraphQL/private API, plugin, or Dev Mode**.
-- Actual app files, Node 22+, local Vue server and Playwright Chromium. If unavailable, report PARTIAL/BLOCKED; do not fabricate access.
-- Private `.design-qa/` proof and an independent second Figma reviewer. Use `references/provider-neutral-execution.md` and `scripts/host-preflight.mjs`.
+## Start
+Use Node 22+, a real local app, Playwright Chromium, authenticated visible Figma Layers/Properties and private evidence. Read `references/v6.4.8-runtime.md` for the small config and commands. Run `node scripts/runtime/pmk.mjs init --workspace PRIVATE/run --config PRIVATE/config.json`, then `next` and `submit` until the current task is complete or genuinely blocked. The runtime uses actual subprocesses; the host agent supplies browser observations and edits, not a separate paid model. No Figma MCP, REST/private API, plugins or Dev Mode. Only authorized copy/export.
 
-## Mandatory B single-agent workflow
-1. Inspect the entire requested Figma frame and repeating elements via the visible UI. Save paths/parent/order and measured Properties with source evidence SHA. Run `scripts/fidelity/inventory.mjs` (no invented values). Independently enumerate the visible Layers tree in two top-to-bottom sweeps; include stable path/parent/order, expanded state, child count and hashed panel evidence. Run `coverage-census.mjs` to reconcile the census and measured regions; unresolved coverage blocks the repair runner.
-2. Obtain authorized SVG/PNG/JPG assets through visible Figma UI; run `asset-intake.mjs`. Follow `references/v6.4.5-asset-acquisition.md` for export receipts, `extract-svg-raster.py`, and consented Windows clipboard support. Never bypass restrictions or treat substitutes as originals. Verify crop and scroll.
-3. Follow `references/v6.4.7-region-planning.md` and `references/v6.4.6-native-qa.md`: run `region-planner.mjs` before coding, then `section-progress.mjs init/next/record/final` with fresh full-screen evidence. Follow ordered tasks; check reuse candidates and regressions, record partial checkpoints, and perform final integration plus independent review. Use `visual-worklist.py` for same-size pixel diagnostics.
-4. Initialize `scripts/fidelity/run.mjs init` and enter `observe` with the verified design inventory. Read `references/fidelity-execution.md`. Skipping controller states or claiming DONE after build only is forbidden.
-5. Run the real Vue app and call `scripts/fidelity/discover-dom.mjs --url http://localhost:PORT`. Use `match-regions.mjs`, `detect.mjs` and controller `capture/map/detect` stages. Missing, extra or ambiguous regions cannot silently disappear. Optional unmeasured grouping-only nodes are explicitly NON_RENDERING_WRAPPER, never MATCH; audit their descendants.
-6. For every P0/P1 defect, collect applied CSS rule candidates via `trace-css.mjs`; use `plan-fix.mjs` to prioritize parent offset causes. Source-path hints are hypotheses, not established causes. See `references/css-root-cause.md`.
-7. Use `context-pack.mjs` to pass only 1–3 priority issues, evidence/delta and pertinent Vue source snippets to the coding model. Do not send the full historic skill or benchmark hidden Gold.
-8. Prefer native-repair.mjs init/next/submit when the native agent has no JS model adapter. An explicitly scoped incomplete census may allow observed-region repair, never full PASS. Prefer repair-loop.mjs only with a trusted host proposal adapter; run `patch-transaction.mjs apply` for a single scoped CSS property, RECAPTURE the identical browser state/viewport, rerun full-scope detection, then `patch-transaction.mjs finalize --verification ...`. It reruns `verify-patch.mjs`; any target unresolved or new/worsened P0/P1 regression triggers automatic rollback. Read `references/verified-fix-loop.md`.
-9. Record `run.mjs diagnose/patch/verify/next`. Continue until errors are resolved or the authorized iteration/budget is reached. The runner supports opt-in insertion of one missing static text region only. Interactive, dynamic or multi-node template edits require separate reviewed implementation and functional regression. A vanished issue is not resolution: the runner requires explicit matching property evidence.
-10. Require a DIFFERENT actor with real Figma access to inspect the final screen, plus new app browser capture, full-page and affected-neighbor regression and build/typecheck. Use `run.mjs review/done`. Unresolved required regions => PARTIAL, never false PASS.
+## Workflow
+1. Inspect the actual frame and visible hierarchy, measure required regions and preserve evidence hashes. Submit inventory and census through the runtime; it calls inventory.mjs and coverage-census.mjs. Inspect the generated render graph and property queue before coding. Reinspect meaningful missing observations, don't individually reproduce internal vector paths as DOM. Unresolved source nodes remain unresolved.
+2. Use the adaptive region plan generated before source changes. Submit plan, explicitly record genuine scope limitations. Obtain official SVG/PNG/JPG exports as needed and submit asset receipts through asset-intake.mjs. Read `references/v6.4.5-asset-acquisition.md` and `references/v6.4.6-native-qa.md` for authorized raster extraction and consented Windows clipboard. Never treat substitutes as original photo bytes.
+3. Implement the returned task. Use next and submit checkpoint; runtime executes discover-dom.mjs, match-regions.mjs and detect.mjs against actual Chromium. Keep verified properties of prior sections. Scope limitations remain PARTIAL. Use batch capture only for already-implemented work; no fake incremental checkpoints.
+4. After integrated implementation use repair-start and native repair next/submit. It calls trace-css.mjs, cause-clusters.mjs, patch-transaction.mjs and verify-patch.mjs for actual supported CSS proposals. Use plan-fix.mjs and context-pack.mjs for bounded relevant source/evidence when useful. A missing/ambiguous issue is not a successful repair. Recover interrupted transactions. Unsupported dynamic structure or visual-only fixes require actual before/after verification, not invented transaction outcomes.
+5. Finish with a fresh complete capture, record missing properties and source layers, check typography (actual glyphs), images/asset hashes and scrolled states, real build/typecheck and independent reviewer with Figma access. Runtime finish is never final DONE; if using legacy strict controller see run.mjs and `references/fidelity-execution.md`. Independent review and full evidence are required. No screenshot substitution for semantic implementation.
 
-## Evidence, assets, privacy
-- Distinguish directly measured Figma properties, rendered DOM/CDP CSS and unverified estimates. CSS `font-family` declaration alone does not attest actual used glyph font.
-- Check spacing/geometry/text/child order/icons/image loading/scroll separately. `visual-diff.mjs` provides diagnostic overlays, not proof by itself.
-- Substitute assets can prove placement, size/cropping and loading but NEVER original-photo pixel equivalence.
-- Store raw client Figma screenshots, code, tokens and browser sessions privately; only sanitized summaries belong in public Git.
-- `implement` mode builds then validates; `detail-fix` mode must preserve current architecture and reproduce the reported problem before editing.
-
-## Benchmark and multi-agent boundaries
-- A Plain Prompt cannot read this skill, pre-extracted B/C Figma properties or hidden Gold. B uses this single-agent loop. C requires actually overlapping native subagents, not sequential role labels.
-- The official independent v6.3.3 End-to-End + QA evaluator and Gold are **unchanged** and never exposed to development agents. Start with B improvements before optimizing C.
-- For role locks/capabilities read `references/v6-multi-agent.md`. The repair runner retrieves relevant historical risk checks by issue category/property; VERIFIED and HEURISTIC remain distinct. Cross-project lessons are advisory only (`references/knowledge-loop.md`).
-
-## Compatibility
-Historical procedures are preserved in `references/legacy-skill-v6.4.2.md`. The host must supply and attest real browser/model access.
+## Execution and comparison
+- Host provides actual browser and skill loading capability; explicit project instruction may activate it, but automatic routing cannot be guaranteed. Do not claim a hook exists. Follow `assets/pmk-project-agents.example.md` only if explicit activation is intended; preserve existing instructions.
+- Runtime records commands, exit codes, input/plan commitments and capture hashes. No model API calls or hard wall-time/token guard; host owns limits. Use `references/verified-fix-loop.md` for strict repair contracts.
+- Preserve historical Gold/evaluator. A gets identical normal tools, no PM Killer or hidden data. Test automatic activation separately from explicit use. Never count a partial observation as full fidelity.
+- Keep raw Figma evidence, code, assets and credentials private; only sanitized aggregates in public Git. Legacy detail procedures remain in `references/legacy-skill-v6.4.2.md`.
