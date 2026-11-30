@@ -11,7 +11,7 @@ import {cliArg,load,atomicWrite,fileHash,required,sha256} from '../fidelity/core
 const op=process.argv[2],dir=path.dirname(fileURLToPath(import.meta.url));
 const print=x=>console.log(JSON.stringify(x));
 const unique=a=>new Set(a).size===a.length;
-const keys=['width','height','x','y','paddingTop','paddingBottom','paddingLeft','paddingRight','gap','rowGap','columnGap','fontSize','fontWeight','lineHeight','letterSpacing','borderRadius','opacity','backgroundColor','color','objectFit','objectPosition','clipContent','alignItems','justifyContent','text','imageLoaded'];
+const keys=['elementPresent','width','height','x','y','paddingTop','paddingBottom','paddingLeft','paddingRight','gap','rowGap','columnGap','fontSize','fontWeight','lineHeight','letterSpacing','borderRadius','opacity','backgroundColor','color','objectFit','objectPosition','clipContent','alignItems','justifyContent','text','imageLoaded'];
 const number=v=>typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'&&/^-?\d+(\.\d+)?(px)?$/.test(v)?parseFloat(v):null;
 const color=v=>{
  if(typeof v!=='string')return null;
@@ -34,7 +34,8 @@ async function config(file){
  const url=new URL(c.url);
  required(['localhost','127.0.0.1','[::1]'].includes(url.hostname)&&['http:','https:'].includes(url.protocol),'LOCAL_APP_ONLY');
  required(Number.isInteger(c.width)&&Number.isInteger(c.height)&&c.width>0&&c.height>0&&c.width*c.height<=20_000_000,'INVALID_VIEWPORT');
- required(Array.isArray(c.components)&&c.components.length<=80&&unique(c.components.map(x=>x.id)),'COMPONENT_IDS_REQUIRED');
+ c.captureMode??='viewport';required(['viewport','fullPage'].includes(c.captureMode),'INVALID_CAPTURE_MODE');
+ c.components??=[];required(Array.isArray(c.components)&&c.components.length<=80&&unique(c.components.map(x=>x.id)),'COMPONENT_IDS_REQUIRED');
  for(const x of c.components){
   required(typeof x.id==='string'&&x.id&&typeof x.selector==='string'&&x.selector&&x.box&&['x','y','width','height'].every(k=>Number.isFinite(x.box[k]))&&x.box.width>0&&x.box.height>0,'INVALID_COMPONENT');
  }
@@ -73,11 +74,11 @@ async function capture(c,out){
    const measure=e=>{const b=rect(e),s=getComputedStyle(e),v={...b};
     for(const k of keys)if(!(k in v))v[k]=k==='text'?e.innerText??e.textContent??'':k==='imageLoaded'?e.tagName==='IMG'?e.complete&&e.naturalWidth>0:null:k==='clipContent'?['hidden','clip'].includes(s.overflowX)&&['hidden','clip'].includes(s.overflowY)?true:s.overflowX==='visible'&&s.overflowY==='visible'?false:null:s[k]??null;
     return v};
-   const select=(root,s)=>{try{return s===':scope'?[root]:[...root.querySelectorAll(s)]}catch{return []}};
+   const select=(root,s)=>{try{return s===':scope'?[root]:[...root.querySelectorAll(s)]}catch{return null}};
    const scopes=[],observations=[],roots=new Map();
    for(const c of components){
     const hits=select(document,c.selector);
-    if(hits.length!==1||!visible(hits[0])){scopes.push({id:c.id,status:hits.length>1?'AMBIGUOUS':'MISSING_OR_HIDDEN',count:hits.length});continue}
+    if(!hits||hits.length!==1||!visible(hits[0])){scopes.push({id:c.id,status:!hits?'INVALID_SELECTOR':hits.length>1?'AMBIGUOUS':'MISSING_OR_HIDDEN',count:hits?.length??null});continue}
     const root=hits[0];roots.set(c.id,root);
     const elements=[root,...root.querySelectorAll('*')].filter(visible),bounded=elements.slice(0,400);
     scopes.push({id:c.id,status:'LOCATED_CANDIDATE',actualBox:rect(root),selector:locator(root),truncated:elements.length>bounded.length,
@@ -85,15 +86,17 @@ async function capture(c,out){
       computed:Object.fromEntries(['display','position','flexDirection','gap','paddingTop','paddingBottom','paddingLeft','paddingRight','fontSize','fontFamily','lineHeight','objectFit','objectPosition','overflow'].map(k=>[k,getComputedStyle(e)[k]]))}))});
    }
    for(const k of checks){
-    const root=roots.get(k.componentId),hits=root?select(root,k.selector):[];
-    if(hits.length!==1||!visible(hits[0])){observations.push({id:k.id,actual:null,selector:null,reason:hits.length>1?'AMBIGUOUS_SCOPED_SELECTOR':'MISSING_OR_HIDDEN'});continue}
+    const root=roots.get(k.componentId),hits=root?select(root,k.selector):null;
+    const scope=scopes.find(s=>s.id===k.componentId);
+    if(k.property==='elementPresent'&&((hits&&hits.length<=1)||(k.selector===':scope'&&scope?.status==='MISSING_OR_HIDDEN'))){const found=!!hits?.length&&visible(hits[0]);observations.push({id:k.id,actual:found,selector:found?locator(hits[0]):null,reason:null});continue}
+    if(!hits||hits.length!==1||!visible(hits[0])){observations.push({id:k.id,actual:null,selector:null,reason:hits?.length>1?'AMBIGUOUS_SCOPED_SELECTOR':'MISSING_HIDDEN_OR_UNRESOLVED'});continue}
     observations.push({id:k.id,actual:measure(hits[0])[k.property],selector:locator(hits[0]),reason:null});
    }
    return {scopes,observations,brokenImages:[...document.images].filter(e=>visible(e)&&(!e.complete||!e.naturalWidth)).map(locator),horizontalOverflow:document.documentElement.scrollWidth>innerWidth+1};
   },{components:c.components,checks:c.checks,keys});
   const first=await collect();await page.waitForTimeout(200);data=await collect();
   required(JSON.stringify(first)===JSON.stringify(data),'UNSTABLE_CAPTURE');
-  await page.screenshot({path:path.join(out,'actual.png'),fullPage:true,animations:'disabled',timeout:20000});
+  await page.screenshot({path:path.join(out,'actual.png'),fullPage:c.captureMode==='fullPage',animations:'disabled',timeout:20000});
  }finally{await browser.close()}
  required(!errors.length,'PAGE_ERRORS:'+errors.slice(0,3).join('; '));
  const by=new Map(data.observations.map(x=>[x.id,x]));
@@ -134,7 +137,7 @@ if(op==='compare'){
  // CDP trace is optional and uses existing real measured mismatch contract, not fabricated errors.
  let trace=null;
  if(process.argv.includes('--trace')){
-  const issues=checks.filter(x=>x.status==='MISMATCH'&&x.selector).map(x=>({issueId:x.id,regionId:x.componentId,domSelector:x.selector,comparison:{property:x.property}}));
+  const issues=checks.filter(x=>x.status==='MISMATCH'&&x.selector).slice(0,5).map(x=>({issueId:x.id,regionId:x.componentId,domSelector:x.selector,comparison:{property:x.property}}));
   if(issues.length){
    const input=path.join(folder,'trace-input.json'),out=path.join(folder,'trace.json');
    await atomicWrite(input,{status:'ISSUES_RECORDED',issues});
@@ -153,10 +156,11 @@ if(op==='compare'){
  const am=new Map(after.checks.map(x=>[x.id,x])),ar=new Map(after.visual.regions.map(x=>[x.id,x])),reasons=[];
  const targetComponents=new Set([...regions,...before.checks.filter(x=>ids.includes(x.id)).map(x=>x.componentId)]);
  for(const id of ids)if(am.get(id)?.status!=='MATCH')reasons.push('TARGET_NOT_MATCH:'+id);
- for(const id of regions)if(!(ar.get(id)?.status==='MEASURED'&&ar.get(id).mae<before.visual.regions.find(x=>x.id===id).mae))reasons.push('VISUAL_TARGET_NOT_IMPROVED:'+id);
+ for(const id of regions)if(!(ar.get(id)?.status==='MEASURED'&&ar.get(id).mae<before.visual.regions.find(x=>x.id===id).mae&&after.scopes.find(x=>x.id===id)?.status==='LOCATED_CANDIDATE'))reasons.push('VISUAL_TARGET_NOT_IMPROVED_OR_UNMAPPED:'+id);
  for(const x of before.checks)if(x.status==='MATCH'&&am.get(x.id)?.status!=='MATCH')reasons.push('MEASURED_REGRESSION:'+x.id);
  for(const x of before.scopes)if(x.status==='LOCATED_CANDIDATE'&&after.scopes.find(y=>y.id===x.id)?.status!=='LOCATED_CANDIDATE')reasons.push('COMPONENT_LOST:'+x.id);
  for(const x of before.visual.regions)if(x.status==='MEASURED'&&!targetComponents.has(x.id)&&(!(ar.get(x.id)?.status==='MEASURED')||ar.get(x.id).mae>x.mae+.15))reasons.push('OUTSIDE_COMPONENT_WORSENED:'+x.id);
+ for(const x of before.visual.regions)if(x.status==='MEASURED'&&targetComponents.has(x.id)&&ar.get(x.id)?.status==='MEASURED'&&ar.get(x.id).mae>x.mae+.15)reasons.push('TARGET_COMPONENT_PIXEL_REGRESSION:'+x.id);
  if(after.visual.global.mae>before.visual.global.mae+.05)reasons.push('GLOBAL_PIXEL_REGRESSION');
  if(after.brokenImages.some(x=>!before.brokenImages.includes(x)))reasons.push('NEW_BROKEN_IMAGE');
  if(!before.horizontalOverflow&&after.horizontalOverflow)reasons.push('NEW_HORIZONTAL_OVERFLOW');
