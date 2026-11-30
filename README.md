@@ -13,7 +13,7 @@
 **Added**
 - Model-led component abstraction and whole-screen implementation, followed by targeted detail review.
 - Compact compare/inspect/verify helper: grouped pixel hotspots, explicit component-scoped DOM checks, optional existing CSS trace, flexible multi-property/template edits with measured verification and regression guards.
-- Allowlisted lean package (11 payload files plus manifest), excluding research artifacts, old runtime and mandatory exhaustive audits.
+- Allowlisted lean package (13 payload files plus manifest), excluding research artifacts, old runtime and mandatory exhaustive audits.
 
 **Changed**
 - Start from the five-rule lightweight guide; stop forcing full-layer census, rendering graph, property coverage, partitioning and per-task checkpoints for routine implementation.
