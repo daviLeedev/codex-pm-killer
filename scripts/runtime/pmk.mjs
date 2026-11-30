@@ -71,6 +71,7 @@ function regression(prior,q){
 }
 await withLock(root,async()=>{
  if(op==='analyze'){
+  try{await fs.access(journal);throw Error('USE_SEPARATE_ANALYSIS_WORKSPACE')}catch(e){if(e.code!=='ENOENT')throw e}
   const d=await fs.realpath(cliArg('design'));print(await analyze(d,root));return;
  }
  if(op==='init'){
@@ -142,7 +143,7 @@ await withLock(root,async()=>{
  if(action==='plan'){
   required(s.stage==='PLAN_REVIEW'&&await sourceHash(s.config.appRoot)===s.initialSourceSha256,'PLAN_MUST_PRECEDE_IMPLEMENTATION');
   const p=await load(s.analysis.properties),d=await load(s.design);
-  const partial=p.counts.needsInspection||p.unresolvedGroups.length||s.censusStatus!=='CENSUS_RECONCILED';
+  const partial=p.counts.needsInspection||p.counts.notExposed||p.unresolvedGroups.length||s.censusStatus!=='CENSUS_RECONCILED';
   required(!partial||reason?.trim(),'UNRESOLVED_OBSERVATIONS_REQUIRE_EXPLICIT_PARTIAL_REASON');
   s.planPartialReason=reason??null;
   const hasAssets=d.regions.some(r=>r.required!==false&&(['img','image','icon','logo','illustration'].includes(String(r.role).toLowerCase())||(r.assetKind&&!['none','NONE'].includes(r.assetKind))));
@@ -169,7 +170,7 @@ await withLock(root,async()=>{
   const unresolved=property.rows.filter(x=>sections.has(x.unitId)&&x.evaluation==='NOT_EVALUABLE');
   const changed=a.sourceSha256!==s.pending.beforeSourceSha256,visualChanged=!!s.lastCapture&&a.screenshotSha256!==s.lastCapture.screenshotSha256;
   const partial=!!(absent.length||blocking.length||unresolved.length||regressed.length);
-  const mode=action==='batch'||!changed?'BATCH_VERIFIED':!s.lastCapture?'FIRST_RENDER_OBSERVED':visualChanged?'INCREMENTAL_SOURCE_AND_RENDER_CHANGED':'SOURCE_CHANGED_NO_VISUAL_CHANGE';
+  const mode=action==='batch'||!changed?'BATCH_CAPTURED':!s.lastCapture?'FIRST_RENDER_OBSERVED':visualChanged?'INCREMENTAL_SOURCE_AND_RENDER_CHANGED':'SOURCE_CHANGED_NO_VISUAL_CHANGE';
   const record={taskIds:tasks.map(t=>t.taskId),mode,status:partial?'PARTIAL_CHECKPOINT':'MEASURED_CHECKPOINT',beforeSourceSha256:s.pending.beforeSourceSha256,sourceChanged:changed,visualChanged,absent,blocking,unresolvedCount:unresolved.length,regressed,artifact:a,partialReason:reason??null,startedAt:s.pending.startedAt,recordedAt:new Date().toISOString()};
   if(partial&&!reason?.trim()){print(record);process.exitCode=2;return}
   const matches=q.observations.filter(x=>sections.has(x.regionId)&&x.match===true);
