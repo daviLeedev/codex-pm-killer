@@ -38,7 +38,7 @@ for(const x of d.regions){
 }
 for(const x of d.regions){
  if(x.parentId&&!ids.has(x.parentId))errors.push('MISSING_FIGMA_PARENT: '+x.id);
- const key=(x.parentId??'root')+'|'+x.order;
+ const key=JSON.stringify([x.parentId??null,x.order]);
  if(parentKeys.has(key))errors.push('DUPLICATE_SIBLING_ORDER: '+key);
  parentKeys.add(key);
 }
