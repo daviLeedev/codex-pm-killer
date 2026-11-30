@@ -26,12 +26,12 @@ try{
  const evidence='synthetic design observation (not Figma)';await fs.writeFile(path.join(proof,'fixture.txt'),evidence);
  const ev={evidencePath:'fixture.txt',evidenceSha256:hash(Buffer.from(evidence))};
  const rr=(id,parentId,order,role,box,style={},text=null)=>({id,path:id,parentId,order,role,box,style,text,required:true,source:'FIGMA_UI_MEASURED',...ev});
- const regions=[rr('root',null,0,'main',{width:375,height:800},{clipContent:true}),rr('one','root',0,'region',{x:20,y:20,width:320,height:80},{backgroundColor:'#eeeeee'}),rr('label-one','one',0,'text',null,{},'First'),rr('two','root',1,'region',{x:20,y:120,width:320,height:80},{backgroundColor:'#eeeeee'}),rr('label-two','two',0,'text',null,{},'Second')];
- const frame={id:'root',width:375,height:800},raw=path.join(root,'inventory.json'),census=path.join(root,'census.json'),cfg=path.join(root,'config.json');
+ const regions=[rr('frame-root',null,0,'main',{width:375,height:800},{clipContent:true}),rr('one','frame-root',0,'region',{x:20,y:20,width:320,height:80},{backgroundColor:'#eeeeee'}),rr('label-one','one',0,'text',null,{},'First'),rr('two','frame-root',1,'region',{x:20,y:120,width:320,height:80},{backgroundColor:'#eeeeee'}),rr('label-two','two',0,'text',null,{},'Second')];
+ const frame={id:'frame-root',width:375,height:800},raw=path.join(root,'inventory.json'),census=path.join(root,'census.json'),cfg=path.join(root,'config.json');
  await json(raw,{schemaVersion:1,method:'AUTHENTICATED_VIEW_ONLY_BROWSER',synthetic:true,frame,inspectorActor:'fixture',completeInventory:true,regions});
  const nodes=regions.map(r=>({id:r.id,path:r.path,parentId:r.parentId,order:r.order,childCount:regions.filter(x=>x.parentId===r.id).length,expanded:true,childrenObserved:true,...ev}));
  // Missing panel sweeps is a scope failure, not evidence integrity failure.
- await json(census,{schemaVersion:1,method:'AUTHENTICATED_VIEW_ONLY_BROWSER',synthetic:true,frameId:'root',actor:'fixture',nodes,sweeps:[]});
+ await json(census,{schemaVersion:1,method:'AUTHENTICATED_VIEW_ONLY_BROWSER',synthetic:true,frameId:'frame-root',actor:'fixture',nodes,sweeps:[]});
  const url='http://127.0.0.1:5198/';
  await json(cfg,{schemaVersion:1,appRoot:app,evidenceRoot:proof,url,fixtureOnly:true});
  invoke('init',['--config',cfg]);
@@ -40,7 +40,7 @@ try{
  invoke('submit',['--action','plan'],1);
  invoke('submit',['--action','plan','--partial-reason','synthetic missing observations']);
  async function render(first,second,width=320,clip=true){
-  const markup='<main data-design-qa="root">'+(first?'<section class="first" data-design-qa="one"><span data-design-qa="label-one">First</span></section>':'')+(second?'<section class="second" data-design-qa="two"><span data-design-qa="label-two">Second</span></section>':'')+'</main>';
+  const markup='<main data-design-qa="frame-root">'+(first?'<section class="first" data-design-qa="one"><span data-design-qa="label-one">First</span></section>':'')+(second?'<section class="second" data-design-qa="two"><span data-design-qa="label-two">Second</span></section>':'')+'</main>';
   await fs.writeFile(vue,'<template>'+markup+'</template><style>body{margin:0}main{width:375px;height:800px;position:relative;overflow:'+(clip?'hidden':'visible')+'}.first,.second{position:absolute;left:20px;height:80px;background:#eee}.first{top:20px;width:'+width+'px}.second{top:120px;width:320px}</style>');
  }
  server=spawn(process.execPath,[path.join(repo,'node_modules','vite','bin','vite.js'),'--host','127.0.0.1','--port','5198','--strictPort'],{cwd:app,stdio:['ignore','ignore','pipe']});
@@ -50,7 +50,7 @@ try{
  invoke('next');await render(false,false,320,false);
  const first=invoke('submit',['--action','checkpoint','--partial-reason','fixture scaffold']);
  assert.equal(first.mode,'FIRST_RENDER_OBSERVED');
- assert((await load(first.artifact.diff)).issues.some(x=>x.regionId==='root'&&x.comparison.property==='clipContent'));
+ assert((await load(first.artifact.diff)).issues.some(x=>x.regionId==='frame-root'&&x.comparison.property==='clipContent'));
  invoke('next');await render(true,false);
  const second=invoke('submit',['--action','checkpoint','--partial-reason','fixture property coverage']);
  assert.equal(second.mode,'INCREMENTAL_SOURCE_AND_RENDER_CHANGED');
