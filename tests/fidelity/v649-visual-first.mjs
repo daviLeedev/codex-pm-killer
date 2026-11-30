@@ -60,7 +60,7 @@ try{
  assert.equal(good.status,'MEASURED_TARGETS_RESOLVED_NEEDS_REVIEW');assert(good.afterMae<good.beforeMae);
  const packageDir=path.join(root,'package');
  const pack=run(path.join(repo,'scripts/package-visual-first.mjs'),['--out',packageDir]);
- assert(pack.files===11);await assert.rejects(fs.access(path.join(packageDir,'scripts/runtime/pmk.mjs')));
+ assert(pack.files===13);await assert.rejects(fs.access(path.join(packageDir,'scripts/runtime/pmk.mjs')));
  const cfg2=path.join(root,'ambiguous.json'),original=await load(cfg);original.components.find(x=>x.id==='card').selector='.title';await json(cfg2,original);
  const amb=run(review,['compare','--config',cfg2,'--out',path.join(root,'ambiguous')]);
  assert(amb.missingScopes.includes('card'));assert.equal(amb.checks.find(x=>x.id==='title').status,'NOT_EVALUABLE');
