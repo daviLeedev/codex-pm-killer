@@ -10,8 +10,8 @@ const interactive=r=>['button','link','textbox','input','checkbox','radio','swit
 function classify(r,kids){
  if(interactive(r))return 'INTERACTIVE';
  if(asset(r)||['img','image','icon','vector','svg'].includes(role(r)))return /vector|svg|icon/.test(norm(r.assetKind)+' '+role(r))&&!/raster_or_svg_img/.test(norm(r.assetKind))?'VECTOR_ASSET':'RASTER_OR_VECTOR_ASSET';
- if(text(r))return 'TEXT';
  if(kids.length||['main','frame','container','section','region','list','table','navigation','form','dialog','card'].includes(role(r)))return 'LAYOUT';
+ if(text(r))return 'TEXT';
  return 'VISUAL_ELEMENT';
 }
 export function buildGraph(d){
@@ -66,30 +66,31 @@ export function planProperties(graph){
   const r=u.region,kind=u.kind;
   const fields=new Set(geometry);
   if(kind==='LAYOUT'||kind==='INTERACTIVE')layout.forEach(x=>fields.add(x));
-  if(kind==='TEXT'||kind==='INTERACTIVE'&&text(r))typography.forEach(x=>fields.add(x));
+  if(kind==='TEXT'||text(r))typography.forEach(x=>fields.add(x));
   if(kind==='LAYOUT'||kind==='VISUAL_ELEMENT'||kind==='INTERACTIVE')appearance.forEach(x=>fields.add(x));
   if(kind.includes('ASSET'))image.forEach(x=>fields.add(x));
   for(const k of Object.keys(r.style??{}))if(present(prop(r,k)))fields.add(k);
   for(const k of fields){
-   const value=prop(r,k);
+   const value=prop(r,k),p=r.propertyEvidence?.[k];
+   const status=present(value)?'OBSERVED':p?.status==='NOT_APPLICABLE'?'NOT_APPLICABLE':p?.status==='NOT_EXPOSED'?'NOT_EXPOSED':'NEEDS_INSPECTION';
    obligations.push({unitId:u.id,property:k,expected:present(value)?value:null,
-    status:present(value)?'OBSERVED':'NEEDS_INSPECTION',evidenceSha256:present(value)?r.evidenceSha256??null:null,
+    status,evidenceSha256:present(value)?r.evidenceSha256??null:p?.evidenceSha256??null,reason:p?.reason??null,
     policy:'Applicability may be resolved by direct evidence; absence is not NOT_APPLICABLE.'});
   }
  }
  const groups=graph.units.filter(u=>u.unresolvedSourceIds.length).map(u=>({unitId:u.id,sourceIds:u.unresolvedSourceIds,action:'Resolve actual render units and asset ownership; do not match every internal vector to DOM or assume coverage.'}));
- return {schemaVersion:1,status:'PROPERTY_PLAN_RECORDED',obligations,unresolvedGroups:groups,counts:{total:obligations.length,observed:obligations.filter(x=>x.status==='OBSERVED').length,needsInspection:obligations.filter(x=>x.status==='NEEDS_INSPECTION').length},limitation:'Conservative inspection queue, not a claim every property applies. Missing values never become a match.'};
+ return {schemaVersion:1,status:'PROPERTY_PLAN_RECORDED',obligations,unresolvedGroups:groups,counts:{total:obligations.length,observed:obligations.filter(x=>x.status==='OBSERVED').length,needsInspection:obligations.filter(x=>x.status==='NEEDS_INSPECTION').length,notExposed:obligations.filter(x=>x.status==='NOT_EXPOSED').length,notApplicable:obligations.filter(x=>x.status==='NOT_APPLICABLE').length},limitation:'Conservative inspection queue, not a claim every property applies. Missing values never become a match.'};
 }
 export function evaluateProperties(plan,diff){
  const obs=new Map((diff.observations??[]).map(x=>[JSON.stringify([x.regionId,x.property]),x]));
  const rows=plan.obligations.map(x=>{
   const a=obs.get(JSON.stringify([x.unitId,x.property]));
   const valid=x.status==='OBSERVED'&&a&&JSON.stringify(a.expected)===JSON.stringify(x.expected)&&typeof a.match==='boolean';
-  return {...x,evaluation:valid?(a.match?'MATCH':'MISMATCH'):'NOT_EVALUABLE'};
+  return {...x,evaluation:x.status==='NOT_APPLICABLE'?'NOT_APPLICABLE':valid?(a.match?'MATCH':'MISMATCH'):'NOT_EVALUABLE'};
  });
- const counts={MATCH:0,MISMATCH:0,NOT_EVALUABLE:0};for(const x of rows)counts[x.evaluation]++;
+ const counts={MATCH:0,MISMATCH:0,NOT_EVALUABLE:0,NOT_APPLICABLE:0};for(const x of rows)counts[x.evaluation]++;
  return {schemaVersion:1,status:counts.NOT_EVALUABLE||counts.MISMATCH||plan.unresolvedGroups.length?'PARTIAL_PROPERTY_COVERAGE':'MEASURED_PROPERTIES_CLEAR_NEEDS_VISUAL_REVIEW',counts,rows,unresolvedGroups:plan.unresolvedGroups,
- evaluableRatio:(counts.MATCH+counts.MISMATCH)/Math.max(1,rows.length)};
+ evaluableRatio:(counts.MATCH+counts.MISMATCH)/Math.max(1,rows.length-counts.NOT_APPLICABLE)};
 }
 const multiset=values=>{const m=new Map();for(const v of values)m.set(v,(m.get(v)??0)+1);return m};
 const similarity=(a,b)=>{let i=0,n=0;for(const k of new Set([...a.keys(),...b.keys()])){i+=Math.min(a.get(k)??0,b.get(k)??0);n+=Math.max(a.get(k)??0,b.get(k)??0)}return n?i/n:0};
