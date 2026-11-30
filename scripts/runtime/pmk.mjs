@@ -121,7 +121,7 @@ await withLock(root,async()=>{
   const absent=(await load(s.analysis.projection)).requiredRegionIds.filter(id=>!q.mappedVisibleRegions.includes(id));
   const regressed=regression(s.prior,q),unfinished=plan.tasks.filter(t=>!done.has(t.taskId)).map(t=>t.taskId);
   const reasons=[...absent.length?['REQUIRED_UNITS_MISSING']:[],...regressed.length?['PRIOR_PROPERTIES_REGRESSED']:[],...unfinished.length?['UNFINISHED_TASKS']:[],...p.status==='PARTIAL_PROPERTY_COVERAGE'?['PROPERTY_OR_LAYER_COVERAGE_PARTIAL']:[],...q.issues.some(i=>['P0','P1'].includes(i.severity))?['OPEN_BLOCKING_ISSUES']:[],...s.censusStatus!=='CENSUS_RECONCILED'?['CENSUS_PARTIAL']:[],...s.assetStatus==='NOT_REQUIRED'||s.assetStatus==='ASSET_BYTES_READY_NEEDS_RUNTIME_QA'?[]:['ASSET_INTAKE_PARTIAL']];
-  s.final={status:reasons.length?'PARTIAL':'MEASURED_SCOPE_CLEAR_NEEDS_INDEPENDENT_REVIEW',reasons,absent,regressed,unfinished,artifact:a,independentReviewRequired:true,buildAndTypecheckRequired:true,visualAndAssetRuntimeReviewRequired:true};
+  s.final={fixtureOnly:s.config.fixtureOnly===true,status:reasons.length?'PARTIAL':'MEASURED_SCOPE_CLEAR_NEEDS_INDEPENDENT_REVIEW',reasons,absent,regressed,unfinished,artifact:a,independentReviewRequired:true,buildAndTypecheckRequired:true,visualAndAssetRuntimeReviewRequired:true};
   s.stage='FINISHED';await save(s);print(s.final);return;
  }
  required(op==='submit','INVALID_COMMAND');
@@ -130,9 +130,11 @@ await withLock(root,async()=>{
   required(await sourceHash(s.config.appRoot)===s.initialSourceSha256,'SOURCE_CHANGED_BEFORE_PLAN');
   const f=path.join(root,'inspection',randomUUID());await fs.mkdir(f,{recursive:true});
   const raw=await fs.realpath(cliArg('inventory')),census=await fs.realpath(cliArg('census')),design=path.join(f,'design.json'),censusCopy=path.join(f,'census.json'),coverage=path.join(f,'coverage.json');
+  const rawInput=await load(raw),rawCensus=await load(census);
+  required(s.config.fixtureOnly===true?rawInput.synthetic===true&&rawCensus.synthetic===true:rawInput.synthetic!==true&&rawCensus.synthetic!==true,'FIXTURE_SCOPE_MISMATCH');
   await fs.copyFile(census,censusCopy);
   await run(s,'inventory.mjs',['--input',raw,'--evidence-root',s.config.evidenceRoot,'--out',design]);
-  await run(s,'coverage-census.mjs',['--census',censusCopy,'--design',design,'--evidence-root',s.config.evidenceRoot,'--out',coverage],[0,2]);
+  await run(s,'coverage-census.mjs',['--census',censusCopy,'--design',design,'--evidence-root',s.config.evidenceRoot,'--out',coverage,...(s.config.fixtureOnly===true?['--fixture-only']:[])],[0,2]);
   const c=await load(coverage);
   const incomplete=c.errors?.length&&c.errors.every(x=>x==='TWO_LAYER_PANEL_SWEEPS_REQUIRED'||/^(COLLAPSED_BRANCH|CHILDREN_NOT_OBSERVED|SWEEP_INCOMPLETE|SCROLL_BOUNDARY_NOT_OBSERVED):/.test(x));
   required(c.status==='CENSUS_RECONCILED'||incomplete,'CENSUS_INTEGRITY_FAILURE');
@@ -152,7 +154,7 @@ await withLock(root,async()=>{
  if(action==='assets'){
   required(s.stage==='ASSETS','INVALID_ASSET_STAGE');
   const out=path.join(root,'pack-'+randomUUID()),manifest=await fs.realpath(cliArg('manifest')),assetRoot=await fs.realpath(cliArg('asset-root'));
-  await run(s,'asset-intake.mjs',['--design',s.design,'--manifest',manifest,'--root',assetRoot,'--out-dir',out],[0,2]);
+  await run(s,'asset-intake.mjs',['--design',s.design,'--manifest',manifest,'--root',assetRoot,'--out-dir',out,...(s.config.fixtureOnly===true?['--fixture-only']:[])],[0,2]);
   const lock=path.join(out,'asset-lock.json'),a=await load(lock);
   required(a.status==='ASSET_BYTES_READY_NEEDS_RUNTIME_QA'||reason?.trim(),'PARTIAL_ASSETS_REQUIRE_REASON');
   s.assetStatus=a.status;s.assetPartialReason=reason??null;s.assetLock=lock;s.frozen[lock]=await fileHash(lock);
@@ -181,7 +183,7 @@ await withLock(root,async()=>{
  if(action==='repair-start'){
   required(s.stage==='REPAIR_READY','COMPLETE_OR_EXPLICITLY_BATCH_TASKS_FIRST');
   const repair=path.join(root,'repair'),config=path.join(root,'repair-config.json');
-  await atomicWrite(config,{schemaVersion:1,appRoot:s.config.appRoot,evidenceRoot:s.config.evidenceRoot,url:s.config.url,design:s.design,census:s.census,maxAttempts:Number(cliArg('max-attempts','5')),allowObservedSubsetRepair:true,semanticProjection:true,...(s.config.reference?{reference:s.config.reference,referenceSha256:s.config.referenceSha256}:{})});
+  await atomicWrite(config,{schemaVersion:1,appRoot:s.config.appRoot,evidenceRoot:s.config.evidenceRoot,url:s.config.url,design:s.design,census:s.census,maxAttempts:Number(cliArg('max-attempts','5')),allowObservedSubsetRepair:true,semanticProjection:true,fixtureOnly:s.config.fixtureOnly===true,...(s.config.reference?{reference:s.config.reference,referenceSha256:s.config.referenceSha256}:{})});
   await run(s,'native-repair.mjs',['init','--workspace',repair,'--config',config]);s.repair=repair;s.stage='REPAIR';await save(s);print({stage:s.stage,next:'next'});return;
  }
  if(action==='repair-proposal'||action==='repair-skip'){
