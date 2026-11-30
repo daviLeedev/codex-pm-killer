@@ -75,7 +75,7 @@ try{
      paddingTop:style.paddingTop,paddingBottom:style.paddingBottom,paddingLeft:style.paddingLeft,paddingRight:style.paddingRight,
      marginTop:style.marginTop,marginBottom:style.marginBottom,marginLeft:style.marginLeft,marginRight:style.marginRight,letterSpacing:style.letterSpacing,opacity:style.opacity,fontFamily:style.fontFamily,fontSize:style.fontSize,
      fontWeight:style.fontWeight,lineHeight:style.lineHeight,color:style.color,backgroundColor:style.backgroundColor,
-     borderRadius:style.borderRadius,overflow:style.overflow,objectFit:style.objectFit},
+     borderRadius:style.borderRadius,overflow:style.overflow,overflowX:style.overflowX,overflowY:style.overflowY,clipContent:['hidden','clip'].includes(style.overflowX)&&['hidden','clip'].includes(style.overflowY)?true:style.overflowX==='visible'&&style.overflowY==='visible'?false:null,alignItems:style.alignItems,justifyContent:style.justifyContent,rowGap:style.rowGap,columnGap:style.columnGap,objectFit:style.objectFit,objectPosition:style.objectPosition},
     assetKind,imageLoaded:images.length?images.every(i=>i.complete&&i.naturalWidth>0):null,
     svgPathCount:svg?svg.querySelectorAll('path,circle,ellipse,polygon,polyline,line,rect').length:0,
     isInteractive:el.matches('a,button,input,select,textarea,[role="button"],[tabindex]')};
