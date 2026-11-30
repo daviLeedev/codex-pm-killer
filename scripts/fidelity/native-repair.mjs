@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {buildGraph} from './render-graph.mjs';
 import {cliArg,load,fileHash,atomicWrite,required,withLock,sha256} from './core.mjs';
 const command=process.argv[2],workspace=cliArg('workspace');
 required(['init','next','submit','skip','recover','status'].includes(command)&&workspace,'Usage: native-repair.mjs init|next|submit|skip|recover|status --workspace PRIVATE_RUN [--config CONFIG] [--proposal PLAN]');
@@ -55,14 +56,20 @@ await withLock(root,async()=>{
   call('coverage-census.mjs',['--census',c.census,'--design',c.design,'--evidence-root',c.evidenceRoot,'--out',census,...(c.fixtureOnly===true?['--fixture-only']:[])],[0,2]);
   const coverage=await load(census);
   const partial=coverage.status!=='CENSUS_RECONCILED';
-  const incompleteOnly=Array.isArray(coverage.errors)&&coverage.errors.length>0&&coverage.errors.every(x=>/^(COLLAPSED_BRANCH|CHILDREN_NOT_OBSERVED|SWEEP_INCOMPLETE|SCROLL_BOUNDARY_NOT_OBSERVED):/.test(x));
+  const incompleteOnly=Array.isArray(coverage.errors)&&coverage.errors.length>0&&coverage.errors.every(x=>x==='TWO_LAYER_PANEL_SWEEPS_REQUIRED'||/^(COLLAPSED_BRANCH|CHILDREN_NOT_OBSERVED|SWEEP_INCOMPLETE|SCROLL_BOUNDARY_NOT_OBSERVED):/.test(x));
   required(!partial||(c.allowObservedSubsetRepair===true&&incompleteOnly),'CENSUS_BLOCKED_INTEGRITY_OR_UNAPPROVED_SCOPE');
-  const s={schemaVersion:1,status:'READY',config:c,designSha256:await fileHash(c.design),coverageSha256:await fileHash(census),coverageStatus:partial?'OBSERVED_SUBSET_ONLY':'CENSUS_RECONCILED',attempts:[],tried:[],pending:null,usage:'NATIVE_HOST_NOT_API_METERED'};
+  let originalDesign=null,originalDesignSha256=null,graphUnresolved=0;
+  if(c.semanticProjection===true){
+   originalDesign=c.design;originalDesignSha256=await fileHash(originalDesign);
+   const graph=buildGraph(design);graphUnresolved=graph.unresolvedSourceIds.length;
+   c.design=path.join(root,'repair-projection.json');await atomicWrite(c.design,graph.projection);
+  }
+  const s={schemaVersion:1,status:'READY',config:c,originalDesign,originalDesignSha256,graphUnresolved,designSha256:await fileHash(c.design),coverageSha256:await fileHash(census),coverageStatus:partial||graphUnresolved?'OBSERVED_SUBSET_ONLY':'CENSUS_RECONCILED',attempts:[],tried:[],pending:null,usage:'NATIVE_HOST_NOT_API_METERED'};
   await save(s);console.log(JSON.stringify({status:s.status,coverage:s.coverageStatus}));return;
  }
  const s=await load(journal),c=s.config;
  if(command==='status'){console.log(JSON.stringify(s));return}
- required(await fileHash(c.design)===s.designSha256&&await fileHash(path.join(root,'coverage.json'))===s.coverageSha256,'INPUT_EVIDENCE_CHANGED');
+ required((!s.originalDesign||await fileHash(s.originalDesign)===s.originalDesignSha256)&&await fileHash(c.design)===s.designSha256&&await fileHash(path.join(root,'coverage.json'))===s.coverageSha256,'INPUT_EVIDENCE_CHANGED');
  if(command==='recover'){
   required(s.pending?.phase==='TRANSACTION','NO_PENDING_TRANSACTION');
   const tx=s.pending.tx;const t=await load(path.join(tx,'transaction.json'));
