@@ -77,8 +77,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const frozen=await loadFrozen(),out=cliArg('out'),verify=cliArg('verify');
   required(!!out!==!!verify,'Usage: --out NEW_DIR | --verify PACKAGE_ROOT | --candidate-lock PRIVATE_FILE (maintainer only)');
   const dir=path.resolve(out??verify),results=[];
-  if(out){await fs.mkdir(path.dirname(dir),{recursive:true});await fs.mkdir(dir);for(const g of ['B','C','D'])results.push(await buildVariant(g,path.join(dir,g,names[g]),frozen));await fs.copyFile(lockPath,path.join(dir,'v649.lock.json'))}
-  else {required(await fileHash(path.join(dir,'v649.lock.json'))===await fileHash(lockPath),'ROOT_LOCK_MISMATCH');for(const g of ['B','C','D'])results.push(await verifyVariant(g,path.join(dir,g,names[g]),frozen))}
+  if(out){await fs.mkdir(path.dirname(dir),{recursive:true});await fs.mkdir(dir);for(const g of ['B','C','D'])results.push(await buildVariant(g,path.join(dir,g,names[g]),frozen));await atomicWrite(path.join(dir,'v649.lock.json'),frozen)}
+  else {required(await fileHash(path.join(dir,'v649.lock.json'))===sha256(Buffer.from(JSON.stringify(frozen,null,2)+'\n')),'ROOT_LOCK_MISMATCH');for(const g of ['B','C','D'])results.push(await verifyVariant(g,path.join(dir,g,names[g]),frozen))}
   console.log(JSON.stringify({status:out?'PACKAGED_FROZEN_VARIANTS':'FROZEN_VARIANTS_VERIFIED',groups:results}));
  }
 }
