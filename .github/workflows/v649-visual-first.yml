@@ -1,0 +1,66 @@
+name: v6.4.9 visual-first regression
+on:
+  pull_request:
+    branches: ['feat/v6.4.8-rendering-runtime']
+permissions:
+  contents: read
+jobs:
+  visual-first:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow==11.3.0
+      - run: node --check scripts/visual-first/review.mjs
+      - run: node tests/fidelity/skill-entry-selftest.mjs
+      - run: node tests/fidelity/v649-packaging-selftest.mjs
+      - run: node scripts/check-release-notes.mjs
+      - run: npm install --no-save --no-package-lock vue@3.5.24 vite@7.2.4 @vitejs/plugin-vue@6.0.2 playwright@1.56.1
+      - run: npx playwright install chromium
+      - run: node tests/fidelity/v649-visual-first.mjs
+      - run: node scripts/package-benchmark-variants.mjs --out dist/frozen-v649
+      - run: node scripts/package-benchmark-variants.mjs --verify dist/frozen-v649
+  publish-variants:
+    needs: visual-first
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/package-benchmark-variants.mjs --out dist/frozen-v649
+      - run: node scripts/package-benchmark-variants.mjs --verify dist/frozen-v649
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pmk-v649-B-lite
+          path: dist/frozen-v649/B/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pmk-v649-C-visual-core
+          path: dist/frozen-v649/C/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pmk-v649-D-full
+          path: dist/frozen-v649/D/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pmk-v649-frozen-variants
+          path: dist/frozen-v649/
+          if-no-files-found: error
+          retention-days: 90

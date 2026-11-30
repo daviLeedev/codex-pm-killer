@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "version": "6.4.9",
+  "groups": {
+    "B": {
+      "skillName": "figma-fidelity-guide",
+      "payloadSha256": "59df97cd059be6a6861b83ce96cd54ccd722b06fa1657e23b7c4e21ff439902e",
+      "manifestSha256": "61878846d0f5535360028773a040c53609eb7ad2d3b778e235467322b9f9f81a",
+      "files": {
+        "SKILL.md": "c782359ad8ed6667f91f926f394ad3dc63f42f5a80f18955b474b8abd4855b80"
+      }
+    },
+    "C": {
+      "skillName": "pmk-visual-core",
+      "payloadSha256": "744679fc088d55a116e5c2f1ef14bcdc341842ffcdeb6b9215f7ddb1334e51c5",
+      "manifestSha256": "329a5e43299efaa93400671f30307318001eca2396d2242c9acb938c144c911e",
+      "files": {
+        "SKILL.md": "0e0504ef2ade82a719f708197391fb679cdc9031bffa8d2843f37886d6681ed2",
+        "VERSION": "d4a536611f887976f11336e5bc7d482f9e3d5af170d34d8b7402b7ba5e5373fb",
+        "agents/openai.yaml": "1e5a9247219997c5cf973c92de80df8a6cc9308ffd962e4ec72de5d7abbf723e",
+        "references/v6.4.9-visual-first.md": "c06c57b226a0677c4c5ac88942dd230196666d3cda1d0df701defb65d864abf9",
+        "scripts/fidelity/core.mjs": "82b1ad226951cfb3f556dc4a0987a2fe423452905260e8521511fb31543a15db",
+        "scripts/visual-first/compare-core.mjs": "5bf112b48be8708e8a4d8967cb14b791e1f2cd8742da1b8bcd0bbf217ada9591",
+        "scripts/visual-first/pixels.py": "40cc694f8c04f32e2cdfc26d8d8b02b4acec0a1b237fa7e62404194138af59ac",
+        "scripts/visual-first/review.mjs": "21a445deaba7bf42ce4581d934dbb1496f3377b53aaa31b7da4647a391617461"
+      }
+    },
+    "D": {
+      "skillName": "codex-pm-killer",
+      "payloadSha256": "cb605065c606e79f5adb7b37e94912035d30fd375763da6ff69c16e8a9d5ea6d",
+      "manifestSha256": "a7d44f4373b9c16913e2ece8f71892e973f341afe7ed637846888293df68337e",
+      "files": {
+        "SKILL.md": "dc4f0c0cc4bd4d61f032b400cad21daec1c147f139436142f4423198bd43b742",
+        "VERSION": "d4a536611f887976f11336e5bc7d482f9e3d5af170d34d8b7402b7ba5e5373fb",
+        "agents/openai.yaml": "1c4697c37d73b086c29d4229a9639e106758fd5aeb6a63246a0f92aabb3e09ed",
+        "references/v6.4.9-visual-first.md": "34fb5076567f43180b57b220b6dbb63046baf939bf3d88dc8d2e45a2ebafa2ac",
+        "scripts/fidelity/asset-export-ui.mjs": "8a7636c2ca0291f6cae5c928962d63703a089e35d98ef2f13acd1a2b4d081975",
+        "scripts/fidelity/asset-intake.mjs": "93ccbc25d873f78516e4b2fc3dd3832e494bc7e3648e61687bab57adf204fbfe",
+        "scripts/fidelity/core.mjs": "82b1ad226951cfb3f556dc4a0987a2fe423452905260e8521511fb31543a15db",
+        "scripts/fidelity/extract-svg-raster.py": "3ba703344dc3d00f23421742b245480420d72a206a0320ce6b4036572329555e",
+        "scripts/fidelity/inventory.mjs": "81b04f6a73964ffbf425bc27a95352fa8857c32e11f8d224511320e6d27746b5",
+        "scripts/fidelity/trace-css.mjs": "5dc4f69a2b8296a299c1793fe19ecfc53feedba4641299f59acdabb4c5a2620e",
+        "scripts/fidelity/windows-clipboard.mjs": "f2e79fb36b3d2842f3e769e82bdc8e8baf9d98f73c3a3971e5d4e3172994858f",
+        "scripts/visual-first/compare-core.mjs": "5bf112b48be8708e8a4d8967cb14b791e1f2cd8742da1b8bcd0bbf217ada9591",
+        "scripts/visual-first/pixels.py": "40cc694f8c04f32e2cdfc26d8d8b02b4acec0a1b237fa7e62404194138af59ac",
+        "scripts/visual-first/review.mjs": "0200e4f5f0d287f5142e7a0c66cf3b17319616e0695e94878bf91524df1c69af"
+      }
+    }
+  },
+  "sharedCompareFiles": [
+    "VERSION",
+    "scripts/visual-first/compare-core.mjs",
+    "scripts/visual-first/pixels.py",
+    "scripts/fidelity/core.mjs"
+  ],
+  "scope": "Payload and manifest SHA-256, normalized UTF-8 LF; no benchmark data or model context."
+}

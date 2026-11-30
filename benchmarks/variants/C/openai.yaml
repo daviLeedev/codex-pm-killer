@@ -1,0 +1,4 @@
+interface:
+  display_name: "PMK Visual Core"
+  short_description: "Visual-first Figma implementation and browser comparison"
+  default_prompt: "Use $pmk-visual-core to understand this Figma screen as meaningful components, implement it with authorized original assets, and compare and refine the rendered result."
