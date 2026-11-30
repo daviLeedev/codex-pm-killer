@@ -29,7 +29,7 @@ function add(region,property,expect,actual,category,tol=0,override=null){
  if(actual===undefined||actual===null||(actual===''&&category!=='TEXT')){unknown.push({regionId:region.id,property,reason:'ACTUAL_NOT_MEASURED'});return}
  let diff,match;
  if(category==='COLOR'){match=color(expect)&&color(actual)?color(expect)===color(actual):null;diff=null}
- else if(['TEXT','ASSET','STRUCTURE'].includes(category)){match=norm(expect)===norm(actual);diff=null}
+ else if(['TEXT','ASSET','STRUCTURE','ENUM'].includes(category)){match=norm(expect)===norm(actual);diff=null}
  else{
   if(!Number.isFinite(n(expect))||!Number.isFinite(n(actual))){unknown.push({regionId:region.id,property,reason:'NON_NUMERIC_VALUE'});return}
   diff=n(actual)-n(expect);match=Math.abs(diff)<=tol;
@@ -65,10 +65,11 @@ for(const region of f.regions){
  for(const [p,t] of Object.entries(tolerances))add(region,p,region.box?.[p],el.box?.[p],'GEOMETRY',t);
  const styles={paddingTop:'SPACING',paddingBottom:'SPACING',paddingLeft:'SPACING',paddingRight:'SPACING',gap:'SPACING',
   fontSize:'TYPOGRAPHY',fontWeight:'TYPOGRAPHY',lineHeight:'TYPOGRAPHY',
-  color:'COLOR',backgroundColor:'COLOR',borderRadius:'GEOMETRY',letterSpacing:'TYPOGRAPHY',marginTop:'SPACING',marginBottom:'SPACING',marginLeft:'SPACING',marginRight:'SPACING',opacity:'VISUAL'};
+  color:'COLOR',backgroundColor:'COLOR',borderRadius:'GEOMETRY',letterSpacing:'TYPOGRAPHY',marginTop:'SPACING',marginBottom:'SPACING',marginLeft:'SPACING',marginRight:'SPACING',opacity:'VISUAL',rowGap:'SPACING',columnGap:'SPACING',alignItems:'ENUM',justifyContent:'ENUM',clipContent:'ENUM',objectFit:'ENUM',objectPosition:'ENUM',overflowX:'ENUM',overflowY:'ENUM'};
  for(const [p,cat] of Object.entries(styles)){
   if(['fontWeight'].includes(p))add(region,p,region.style?.[p],el.computed?.[p],'TYPOGRAPHY',0);
   else if(p==='opacity')add(region,p,region.style?.[p],el.computed?.[p],cat,.01);
+  else if(cat==='ENUM')add(region,p,region.style?.[p],el.computed?.[p],cat,0);
   else if(cat==='COLOR')add(region,p,region.style?.[p],el.computed?.[p],cat,0);
   else add(region,p,region.style?.[p],el.computed?.[p],cat,1);
  }
