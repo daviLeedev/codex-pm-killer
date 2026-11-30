@@ -21,9 +21,20 @@ for(const x of d.regions){
  if(!isSha(x.evidenceSha256)||!x.evidencePath){unknown.push(x.id);continue}
  try{evidence.push({...await verifiedFile(evidenceRoot,x.evidencePath,x.evidenceSha256),regionId:x.id})}
  catch(e){errors.push('REGION_EVIDENCE_INVALID: '+x.id+' '+e.message)}
+ const propertyEvidence={};
+ for(const [key,p] of Object.entries(x.propertyEvidence??{})){
+  try{
+   required(/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(key)&&['NOT_APPLICABLE','NOT_EXPOSED'].includes(p.status)&&typeof p.reason==='string'&&p.reason.trim()&&isSha(p.evidenceSha256),'INVALID_PROPERTY_EVIDENCE');
+   const value=['x','y','width','height'].includes(key)?x.box?.[key]:key==='text'?x.text:key==='assetKind'?x.assetKind:x.style?.[key];
+   required(value===null||value===undefined||value==='','PROPERTY_EVIDENCE_CONTRADICTS_OBSERVED_VALUE');
+   const proof=await verifiedFile(evidenceRoot,p.evidencePath,p.evidenceSha256);
+   propertyEvidence[key]={status:p.status,reason:p.reason,evidenceSha256:proof.sha256};
+   evidence.push({...proof,regionId:x.id,property:key});
+  }catch(e){errors.push('PROPERTY_EVIDENCE_INVALID:'+x.id+':'+key+':'+e.message)}
+ }
  regions.push({id:x.id,path:x.path,role:x.role,parentId:x.parentId??null,order:x.order,required:x.required!==false,source:x.source,
   text:x.text??null,box:x.box??null,style:x.style??{},assetKind:x.assetKind??null,children:x.children??null,
-  evidenceSha256:x.evidenceSha256});
+  evidenceSha256:x.evidenceSha256,...(Object.keys(propertyEvidence).length?{propertyEvidence}:{})});
 }
 for(const x of d.regions){
  if(x.parentId&&!ids.has(x.parentId))errors.push('MISSING_FIGMA_PARENT: '+x.id);
