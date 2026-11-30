@@ -8,6 +8,25 @@
 
 새 버전의 **실제 코드 변경**, **검증 범위**, **아직 지원하지 않는 기능**을 함께 기록합니다. 최신 버전이 위에 오며 각 버전의 변경 내용은 누적 보존합니다.
 
+### v6.4.8 — Semantic Rendering Graph and unified execution runtime
+
+**Added**
+- Lossless source attribution with an observed render-unit projection, explicit unresolved source groups and a property inspection/coverage queue; evidence-bound applicability receipts.
+- Adaptive subtree batching and approximate repeated-structure candidates rather than exact fingerprints only.
+- Host-driven pmk.mjs init/next/submit/status/finish/recover and offline analyze; invokes actual validators, captures, asset intake and scoped native CSS transactions with subprocess telemetry.
+- Source/render evidence distinguishes first render, incremental change and batch capture. Explicit clipping/overflow, alignment, object-fit/position, row/column gap observation and bounded transient atomic rename retries.
+
+**Changed**
+- Scope-only census failures (including missing panel sweeps) may allow verified observed-region repair; integrity failures remain blocking. Projection never implies exhaustive Figma fidelity.
+- Thin skill entrypoint defaults to runtime; historical evaluator and Gold unchanged. Native repair and legacy scripts remain available.
+
+**Validation**
+- Cross-platform graph and actual local Vue/Chromium runtime fixtures; see PR CI. No new actual Figma/model score claimed.
+
+**Limitations**
+- Render-unit projection groups unresolved raw layers for inspection, not proof of asset ownership; unknown layers/properties prevent full coverage. Similarity is a candidate, not guaranteed component reuse.
+- Runtime relies on host for authenticated Figma observation, model activation, source implementation, time limits and independent review; does not autonomously spawn models, prove glyph/asset fidelity, or guarantee speed gains.
+
 ### v6.4.7 — Semantic Region Planner and incremental dependency checkpoints
 
 **Added**
