@@ -8,6 +8,25 @@
 
 새 버전의 **실제 코드 변경**, **검증 범위**, **아직 지원하지 않는 기능**을 함께 기록합니다. 최신 버전이 위에 오며 각 버전의 변경 내용은 누적 보존합니다.
 
+### v6.4.9 — Visual-first lean skill
+
+**Added**
+- Model-led component abstraction and whole-screen implementation, followed by targeted detail review.
+- Compact compare/inspect/verify helper: grouped pixel hotspots, explicit component-scoped DOM checks, optional existing CSS trace, flexible multi-property/template edits with measured verification and regression guards.
+- Allowlisted lean package (11 payload files plus manifest), excluding research artifacts, old runtime and mandatory exhaustive audits.
+
+**Changed**
+- Start from the five-rule lightweight guide; stop forcing full-layer census, rendering graph, property coverage, partitioning and per-task checkpoints for routine implementation.
+- Preserve historical tools and independent evaluators in the full repository; use the new entrypoint and packaging command `node scripts/package-visual-first.mjs --out NEW_DIR`.
+- Normal editor makes changes; verification rejects regressions without silently overwriting source. Automatic multi-file rollback is not part of this lean candidate.
+
+**Validation**
+- New synthetic-reference real Vue/Chromium cross-platform tests cover same-name component scope, missing element, visual hotspot, multi-property/structure fix and regression rejection. See PR for actual CI result.
+
+**Limitations**
+- The helper diagnoses RGB differences, not automatic root cause or perceptual equivalence. Component proposals and measured inputs are host observations; no full-layer coverage guarantee.
+- No new model A/B results, automatic host activation guarantee or full behavior/asset fidelity proof. Existing strict tools remain available separately.
+
 ### v6.4.8 — Semantic Rendering Graph and unified execution runtime
 
 **Added**
